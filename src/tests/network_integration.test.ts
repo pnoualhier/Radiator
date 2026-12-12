@@ -52,6 +52,19 @@ describe('Network Integrity & 6 Announced Networks Proof (P0)', () => {
     assert.ok(teleray.status_label.includes('Répertoire seul'));
   });
 
+  test('Téléray is certified as CONNECTED when real live measurements are imported', async () => {
+    const reports = await NetworkIntegritySupervisor.runAllIntegrationTests({
+      telerayStationsCount: 479,
+      telerayMeasurementsCount: 2500,
+    });
+    const teleray = reports.find(r => r.code === 'TELERAY');
+    assert.ok(teleray, 'Téléray report must exist');
+    assert.equal(teleray.is_connected, true);
+    assert.equal(teleray.connection_state, 'CONNECTED');
+    assert.equal(teleray.imported_stations_count, 479);
+    assert.equal(teleray.imported_measurements_count, 2500);
+  });
+
   test('OpenRadiation with real live stream is certified as CONNECTED', async () => {
     const reports = await NetworkIntegritySupervisor.runAllIntegrationTests({
       openRadiationData: { stationsCount: 50, measurementsCount: 50 },

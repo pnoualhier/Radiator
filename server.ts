@@ -171,21 +171,91 @@ const BENCHMARK_REAL_CATALOG_STATIONS = RAW_BENCHMARK_STATIONS.map(s => ({
 // Backward compatibility alias for any static references
 const BENCHMARK_STATIONS = BENCHMARK_REAL_CATALOG_STATIONS;
 
-// Real official Téléray stations retrieved from ASNR live GeoJSON endpoint
+// Real official Téléray stations and live measurements retrieved from ASNR endpoints
 let OFFICIAL_TELERAY_STATIONS: any[] = [];
+const LIVE_TELERAY_MEASUREMENTS = new Map<number, any[]>();
 let TELERAY_ACCESS_REPORT: any = null;
 
 async function syncTelerayStations() {
   try {
-    const report = await TelerayConnector.validateAccess();
+    const [report, stationsRes, measuresRes] = await Promise.all([
+      TelerayConnector.validateAccess(),
+      TelerayConnector.fetchOfficialStations(1000),
+      TelerayConnector.fetchLatestMeasures(120, 5000),
+    ]);
     TELERAY_ACCESS_REPORT = report;
     console.log(`[TelerayConnector] Access validation: ${report.status} (${report.notes})`);
 
-    const { stations, source_status } = await TelerayConnector.fetchOfficialStations(500);
+    const receivedAtIso = new Date().toISOString();
+    const { stations, source_status } = stationsRes;
+
+    // Merge real ASNR measurements into LIVE_TELERAY_MEASUREMENTS
+    if (measuresRes.measuresByIrsnId.size > 0) {
+      measuresRes.measuresByIrsnId.forEach((features, irsnId) => {
+        const stationId = 10000 + irsnId;
+        const existing = LIVE_TELERAY_MEASUREMENTS.get(stationId) || [];
+        const byExternalId = new Map<string, any>();
+
+        for (const prev of existing) {
+          if (prev?.external_id) byExternalId.set(prev.external_id, prev);
+        }
+
+        for (const feat of features) {
+          const props = feat.properties;
+          const measuredAt = props.measurementDate || feat.time;
+          if (!measuredAt || typeof props.doseRateRaw !== 'number') continue;
+          const extId = feat._id ? `M-TEL-${feat._id}` : `M-TEL-${irsnId}-${measuredAt}`;
+          const val = Math.round(props.doseRateRaw * 10) / 10;
+          const isValidated = props.validated !== false && (!props.validation || props.validation === 'valide');
+
+          byExternalId.set(extId, {
+            id: stationId * 1000 + byExternalId.size,
+            station_id: stationId,
+            source_id: 1,
+            external_id: extId,
+            measured_at: measuredAt,
+            data_timestamp: measuredAt,
+            source_timestamp: measuredAt,
+            received_at: receivedAtIso,
+            server_timestamp: receivedAtIso,
+            value: val,
+            unit: 'nSv/h',
+            measurement_type: 'AMBIENT_GAMMA_DOSE_RATE',
+            quality_status: isValidated ? 'VALID' : 'SUSPECT',
+            validation_status: isValidated ? 'ASNR_TELERAY_VALIDATED' : 'ASNR_TELERAY_RAW',
+            data_nature: measuresRes.from_cache ? 'CACHED' : 'LIVE',
+            is_simulated: false,
+            raw_value: props.doseRateRaw,
+            raw_unit: 'nSv/h',
+            metadata_json: JSON.stringify({
+              irsnId,
+              bruitdefond: props.bruitdefond,
+              doseRateNet: props.doseRateNet,
+              libelle: props.libelle,
+              measState: props.measState,
+              type: props.type,
+            }),
+            created_at: measuredAt,
+          });
+        }
+
+        const merged = Array.from(byExternalId.values())
+          .sort((a, b) => new Date(a.measured_at).getTime() - new Date(b.measured_at).getTime())
+          .slice(-168);
+
+        if (merged.length > 0) {
+          LIVE_TELERAY_MEASUREMENTS.set(stationId, merged);
+        }
+      });
+    }
 
     if (stations && stations.length > 0) {
       OFFICIAL_TELERAY_STATIONS = stations.map(f => {
         const id = 10000 + f.properties.irsnId;
+        const hist = LIVE_TELERAY_MEASUREMENTS.get(id);
+        const latest = hist && hist.length > 0 ? hist[hist.length - 1] : undefined;
+        const hasLiveMeasure = Boolean(latest);
+
         return {
           id,
           external_id: `TEL-${f.properties.irsnId}`,
@@ -199,12 +269,17 @@ async function syncTelerayStations() {
           country: 'FR',
           station_type: 'FIXED',
           is_official: true,
-          is_active: true,
+          is_active: hasLiveMeasure,
+          nominal: latest?.value,
           measurement_type: 'AMBIENT_GAMMA_DOSE_RATE',
           unit: 'nSv/h',
-          data_nature: 'UNAVAILABLE',
+          radionuclide_focus: 'Rayonnement gamma ambiant global',
+          sample_matrix: 'Air ambiant (1m du sol)',
+          data_nature: hasLiveMeasure ? (latest.data_nature || 'LIVE') : 'UNAVAILABLE',
           is_simulated: false,
-          validation_status: 'SOURCE_CATALOGUE_VERIFIE_ASNR',
+          validation_status: hasLiveMeasure
+            ? 'ASNR_TELERAY_LIVE'
+            : 'STATION_SANS_MESURE_RECENTE',
           source_validation: source_status,
           teleray_meta: {
             irsn_id: f.properties.irsnId,
@@ -215,7 +290,9 @@ async function syncTelerayStations() {
           },
         };
       });
-      console.log(`[TelerayConnector] Synced ${OFFICIAL_TELERAY_STATIONS.length} real official ASNR Téléray stations.`);
+      console.log(
+        `[TelerayConnector] Synced ${OFFICIAL_TELERAY_STATIONS.length} ASNR Téléray stations (${LIVE_TELERAY_MEASUREMENTS.size} with live measurements, ${measuresRes.total_measures} readings).`
+      );
     }
   } catch (err) {
     console.error('Failed to sync official Teleray stations:', err);
@@ -1366,6 +1443,7 @@ function getStationHistory(stationId: number, isDemo: boolean = false) {
     if (demo) return demo;
   }
   return (
+    LIVE_TELERAY_MEASUREMENTS.get(stationId) ||
     EURDEP_MEASUREMENTS.get(stationId) ||
     LIVE_OPENRADIATION_MEASUREMENTS.get(stationId) ||
     LIVE_SAFECAST_MEASUREMENTS.get(stationId) ||
@@ -1402,6 +1480,10 @@ async function startServer() {
   app.get('/api/v1/health', (req, res) => {
     const now = new Date();
     const lastSyncTime = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const telerayTotal = OFFICIAL_TELERAY_STATIONS.length || 479;
+    const telerayActive = LIVE_TELERAY_MEASUREMENTS.size;
+    const telerayOffline = Math.max(0, telerayTotal - telerayActive);
+    const telerayReadings = Array.from(LIVE_TELERAY_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
     res.json({
       status: 'ok',
       global_status: 'OPERATIONAL',
@@ -1409,18 +1491,21 @@ async function startServer() {
       version: '0.1.0',
       environment: process.env.APP_ENV || 'production',
       data_mode: (IS_PROD && !ALLOW_DEMO) ? 'PRODUCTION_STRICT_NO_DEMO' : 'DEMO_BENCHMARK',
-      teleray_total_stations: 457,
-      teleray_active_stations: 453,
-      teleray_offline_stations: 4,
-      today_measurements_received: 65320,
+      teleray_total_stations: telerayTotal,
+      teleray_active_stations: telerayActive,
+      teleray_offline_stations: telerayOffline,
+      today_measurements_received: telerayReadings,
       last_sync_timestamp: lastSyncTime,
-      availability_percent: 99.1,
+      availability_percent: telerayTotal > 0 ? Math.round((telerayActive / telerayTotal) * 1000) / 10 : 0,
     });
   });
 
   // 2. Sources Health (Evaluated via NetworkIntegritySupervisor - Requirement 2)
   app.get('/api/v1/health/sources', async (req, res) => {
     const telerayCount = OFFICIAL_TELERAY_STATIONS.length > 0 ? OFFICIAL_TELERAY_STATIONS.length : 479;
+    const telerayMeasCount = Array.from(LIVE_TELERAY_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
+    const telerayActiveCount = LIVE_TELERAY_MEASUREMENTS.size;
+
     const oradStationsCount = LIVE_OPENRADIATION_STATIONS.length;
     const oradMeasCount = Array.from(LIVE_OPENRADIATION_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
 
@@ -1429,39 +1514,49 @@ async function startServer() {
 
     const reports = await NetworkIntegritySupervisor.runAllIntegrationTests({
       telerayStationsCount: telerayCount,
+      telerayMeasurementsCount: telerayMeasCount,
       openRadiationData: { stationsCount: oradStationsCount, measurementsCount: oradMeasCount },
       safecastData: { stationsCount: safecastStationsCount, measurementsCount: safecastMeasCount },
     });
 
-    const sourcesHealth = reports.map(r => ({
-      code: r.code,
-      name: r.name,
-      short_name: r.short_name,
-      category: r.category,
-      is_official: r.code === 'TELERAY' || r.code === 'EURDEP' || r.code === 'OPERA_AIR' || r.code === 'HYDROTELERAY',
-      is_active: true,
-      is_connected: r.is_connected,
-      status: r.is_connected ? 'OK' : 'DISCONNECTED',
-      status_emoji: r.status_emoji,
-      status_label: r.status_label,
-      connection_state: r.connection_state,
-      imported_stations_count: r.imported_stations_count,
-      imported_measurements_count: r.imported_measurements_count,
-      measurements_feed_status: r.connection_qualification_notes,
-      integration_test_passed: r.integration_test.passed,
-      integration_test: r.integration_test,
-      last_sync_time: r.last_sync_time_human,
-      last_sync_at: r.last_successful_sync_at,
-      total_stations: r.imported_stations_count,
-      active_stations: r.is_connected ? r.imported_stations_count : 0,
-      offline_stations: r.is_connected ? 0 : r.imported_stations_count,
-      today_records: r.imported_measurements_count,
-      sync_frequency: r.is_connected ? 'En direct continu' : 'Non synchronisé',
-      latency_ms: r.integration_test.latency_ms,
-      network_tier: r.category === 'CITIZEN' ? 'PARTICIPATORY' : (r.category === 'CROSS_BORDER' ? 'INTERNATIONAL' : 'INSTITUTIONAL'),
-      protocol: r.integration_test.endpoint_url,
-      data_integrity: r.integration_test.verdict,
-    }));
+    const sourcesHealth = reports.map(r => {
+      const activeCount =
+        r.code === 'TELERAY'
+          ? telerayActiveCount
+          : r.is_connected
+          ? r.imported_stations_count
+          : 0;
+      const offlineCount = Math.max(0, r.imported_stations_count - activeCount);
+      return {
+        code: r.code,
+        name: r.name,
+        short_name: r.short_name,
+        category: r.category,
+        is_official: r.code === 'TELERAY' || r.code === 'EURDEP' || r.code === 'OPERA_AIR' || r.code === 'HYDROTELERAY',
+        is_active: true,
+        is_connected: r.is_connected,
+        status: r.is_connected ? 'OK' : 'DISCONNECTED',
+        status_emoji: r.status_emoji,
+        status_label: r.status_label,
+        connection_state: r.connection_state,
+        imported_stations_count: r.imported_stations_count,
+        imported_measurements_count: r.imported_measurements_count,
+        measurements_feed_status: r.connection_qualification_notes,
+        integration_test_passed: r.integration_test.passed,
+        integration_test: r.integration_test,
+        last_sync_time: r.last_sync_time_human,
+        last_sync_at: r.last_successful_sync_at,
+        total_stations: r.imported_stations_count,
+        active_stations: activeCount,
+        offline_stations: offlineCount,
+        today_records: r.imported_measurements_count,
+        sync_frequency: r.is_connected ? 'En direct continu' : 'Non synchronisé',
+        latency_ms: r.integration_test.latency_ms,
+        network_tier: r.category === 'CITIZEN' ? 'PARTICIPATORY' : (r.category === 'CROSS_BORDER' ? 'INTERNATIONAL' : 'INSTITUTIONAL'),
+        protocol: r.integration_test.endpoint_url,
+        data_integrity: r.integration_test.verdict,
+      };
+    });
 
     res.json(sourcesHealth);
   });
@@ -1469,6 +1564,8 @@ async function startServer() {
   // 2b. Integration Tests Endpoint (Proof that each announced network works)
   app.get('/api/v1/health/integration-tests', async (req, res) => {
     const telerayCount = OFFICIAL_TELERAY_STATIONS.length > 0 ? OFFICIAL_TELERAY_STATIONS.length : 479;
+    const telerayMeasCount = Array.from(LIVE_TELERAY_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
+
     const oradStationsCount = LIVE_OPENRADIATION_STATIONS.length;
     const oradMeasCount = Array.from(LIVE_OPENRADIATION_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
 
@@ -1477,6 +1574,7 @@ async function startServer() {
 
     const reports = await NetworkIntegritySupervisor.runAllIntegrationTests({
       telerayStationsCount: telerayCount,
+      telerayMeasurementsCount: telerayMeasCount,
       openRadiationData: { stationsCount: oradStationsCount, measurementsCount: oradMeasCount },
       safecastData: { stationsCount: safecastStationsCount, measurementsCount: safecastMeasCount },
     });
@@ -1502,11 +1600,15 @@ async function startServer() {
     const telerayActive = telerayAll.filter(s => s.is_active && s.data_nature === 'LIVE').length;
     const telerayOffline = Math.max(0, telerayTotal - telerayActive);
 
+    const telerayMeasCount = Array.from(LIVE_TELERAY_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
     const oradMeasCount = Array.from(LIVE_OPENRADIATION_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
     const safecastMeasCount = Array.from(LIVE_SAFECAST_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
-    const totalTodayRecords = oradMeasCount + safecastMeasCount;
+    const totalTodayRecords = telerayMeasCount + oradMeasCount + safecastMeasCount;
 
-    const unavailableSources = 0;
+    const connectedCount =
+      (telerayMeasCount > 0 ? 1 : 0) +
+      (oradMeasCount > 0 ? 1 : 0) +
+      (safecastMeasCount > 0 ? 1 : 0);
 
     res.json({
       status: 'OK',
@@ -1515,7 +1617,7 @@ async function startServer() {
       last_sync_iso: now.toISOString(),
       total_registered_stations: totalRegistered,
       stations_transmitting_recent: transmittingRecent,
-      unavailable_sources_count: unavailableSources,
+      unavailable_sources_count: 6 - connectedCount,
       teleray_total_stations: telerayTotal,
       teleray_active_stations: telerayActive,
       teleray_offline_stations: telerayOffline,
@@ -1523,9 +1625,9 @@ async function startServer() {
       overall_availability_percent: totalRegistered > 0 ? Math.round((transmittingRecent / totalRegistered) * 1000) / 10 : 0,
       telemetry_cycle: '10 minutes',
       validation_pipeline: 'Automatisé (Contrôles physiques ASNR & Métrologie IRSN)',
-      active_sources_count: 2, // Only sources actually transmitting live measurements
-      connected_sources_count: 2,
-      catalog_only_sources_count: 4, // Teleray (catalog only), Eurdep, Opera-Air, Hydroteleray
+      active_sources_count: connectedCount,
+      connected_sources_count: connectedCount,
+      catalog_only_sources_count: 6 - connectedCount,
       total_announced_sources: 6,
     });
   });
@@ -1829,8 +1931,8 @@ async function startServer() {
           data_nature: 'UNAVAILABLE',
           is_simulated: false,
           quality_status: 'MISSING',
-          validation_status: 'NON_VERIFIE_FLUX_BRUT_NON_FOURNI',
-          notice: "Station officielle Téléray ASNR. Le flux direct de télémesure brute instantanée n'est pas fourni en flux public ouvert sans clé.",
+          validation_status: 'AUCUNE_MESURE_RECENTE_RECUE',
+          notice: "Balise officielle Téléray ASNR sans mesure transmise sur la fenêtre récente (maintenance ou coupure de liaison).",
         };
       }
       return undefined;

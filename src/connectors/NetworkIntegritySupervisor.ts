@@ -77,15 +77,15 @@ export class NetworkIntegritySupervisor {
    */
   public static async runAllIntegrationTests(params?: {
     telerayStationsCount?: number;
+    telerayMeasurementsCount?: number;
     openRadiationData?: { stationsCount: number; measurementsCount: number; lastSyncAt?: string };
     safecastData?: { stationsCount: number; measurementsCount: number; lastSyncAt?: string };
   }): Promise<NetworkProofReport[]> {
-    const now = new Date().toISOString();
-
     // 1. TÉLÉRAY (ASNR / IRSN)
     const telerayTest = await this.testTeleray();
     const telerayStations = params?.telerayStationsCount ?? (telerayTest.passed ? 479 : 0);
-    const telerayMeasurements = 0; // Le flux direct public ouvert est protégé par clé/convention
+    const telerayMeasurements = params?.telerayMeasurementsCount ?? 0;
+    const telerayConnected = telerayTest.passed && telerayMeasurements > 0;
     const telerayReport: NetworkProofReport = {
       code: 'TELERAY',
       name: 'Téléray (ASNR / IRSN)',
@@ -93,17 +93,24 @@ export class NetworkIntegritySupervisor {
       authority: 'Autorité de Sûreté Nucléaire et de Radioprotection (ASNR)',
       category: 'ATMOSPHERE_DIRECT',
       announced_in_readme: true,
-      is_connected: false, // RÈGLE STRICTE : 0 mesure importée => NON connectée en tant que flux de mesures !
-      connection_state: 'CATALOG_ONLY',
-      status_label: 'Répertoire seul (0 mesure directe)',
-      status_emoji: '🔵',
+      is_connected: telerayConnected,
+      connection_state: telerayConnected ? 'CONNECTED' : 'CATALOG_ONLY',
+      status_label: telerayConnected
+        ? 'Connecté en direct (ASNR)'
+        : 'Répertoire seul (0 mesure directe)',
+      status_emoji: telerayConnected ? '🟢' : '🔵',
       imported_stations_count: telerayStations,
       imported_measurements_count: telerayMeasurements,
       last_successful_sync_at: telerayTest.passed ? telerayTest.tested_at : null,
-      last_sync_time_human: telerayTest.passed ? 'Synchronisé (répertoire)' : 'Échec de liaison',
+      last_sync_time_human: telerayConnected
+        ? 'Synchronisé en direct'
+        : telerayTest.passed
+        ? 'Synchronisé (répertoire)'
+        : 'Échec de liaison',
       integration_test: telerayTest,
-      connection_qualification_notes:
-        "L'accès au cadastre officiel des balises Téléray (GeoJSON FeatureCollection) est opérationnel. En revanche, l'API publique ouverte n'expose pas le flux de télémesures instantanées brutes sans authentification / convention ASNR. Aucune mesure n'est importée, la source n'est donc pas affichée comme connectée en continu.",
+      connection_qualification_notes: telerayConnected
+        ? "Flux officiel ASNR Téléray actif : le répertoire des balises (/api/stations) et les télémesures gamma ambiantes en temps réel (/api/measures, nSv/h) sont importés et validés."
+        : "L'accès au cadastre officiel des balises Téléray (GeoJSON FeatureCollection) est opérationnel, mais aucune mesure directe n'est actuellement importée.",
       official_portal_url: 'https://teleray.asnr.fr',
     };
 
@@ -237,47 +244,70 @@ export class NetworkIntegritySupervisor {
   // -------------------------------------------------------------------------
 
   public static async testTeleray(timeoutMs: number = 5000): Promise<NetworkIntegrationTestResult> {
-    const url = 'https://teleray.asnr.fr/api/stations?$limit=5';
+    const stationsUrl = 'https://teleray.asnr.fr/api/stations?$limit=5';
+    const sinceIso = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+    const measuresUrl = `https://teleray.asnr.fr/api/measures?time[$gte]=${encodeURIComponent(sinceIso)}&$limit=2&$sort[time]=-1`;
     const start = performance.now();
     try {
       const controller = new AbortController();
       const id = setTimeout(() => controller.abort(), timeoutMs);
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { 'Accept': 'application/json', 'User-Agent': 'Radiator-French-Radiation-Monitor/1.0' },
-      });
+      const [stationsRes, measuresRes] = await Promise.all([
+        fetch(stationsUrl, {
+          signal: controller.signal,
+          headers: { 'Accept': 'application/json', 'User-Agent': 'Radiator-French-Radiation-Monitor/1.0' },
+        }),
+        fetch(measuresUrl, {
+          signal: controller.signal,
+          headers: { 'Accept': 'application/json', 'User-Agent': 'Radiator-French-Radiation-Monitor/1.0' },
+        }),
+      ]);
       clearTimeout(id);
       const latency = Math.round(performance.now() - start);
 
-      if (res.ok) {
-        const json: any = await res.json();
+      if (stationsRes.ok) {
+        const json: any = await stationsRes.json();
         const validGeoJson = json && json.type === 'FeatureCollection' && Array.isArray(json.features);
+        let validMeasures = false;
+        if (measuresRes.ok) {
+          const mJson: any = await measuresRes.json();
+          validMeasures = Boolean(
+            mJson &&
+              mJson.type === 'FeatureCollection' &&
+              Array.isArray(mJson.features) &&
+              mJson.features.length > 0 &&
+              typeof mJson.features[0]?.properties?.doseRateRaw === 'number'
+          );
+        }
         return {
-          endpoint_url: url,
+          endpoint_url: validMeasures ? 'https://teleray.asnr.fr/api/measures' : stationsUrl,
           tested_at: new Date().toISOString(),
-          http_code: res.status,
+          http_code: stationsRes.status,
           latency_ms: latency,
           passed: Boolean(validGeoJson),
-          verdict: validGeoJson
+          verdict: validGeoJson && validMeasures
+            ? `Répertoire (${json.total || json.features.length} balises) et flux de télémesures ASNR en direct validés.`
+            : validGeoJson
             ? `Accès au répertoire réussi (${json.total || json.features.length} balises nationales certifiées).`
             : 'Réponse HTTP 200 mais schéma GeoJSON non conforme.',
-          details: validGeoJson
+          details: validGeoJson && validMeasures
+            ? 'Format GeoJSON RFC 7946 conforme ASNR Téléray (/api/stations + /api/measures avec doseRateRaw en nSv/h).'
+            : validGeoJson
             ? 'Format GeoJSON RFC 7946 conforme ASNR Téléray. Balises géolocalisées avec propriétés irsnId valides.'
             : 'Propriétés du cadastre manquantes.',
         };
       }
       return {
-        endpoint_url: url,
+        endpoint_url: stationsUrl,
         tested_at: new Date().toISOString(),
-        http_code: res.status,
+        http_code: stationsRes.status,
         latency_ms: latency,
         passed: false,
-        verdict: `Échec HTTP ${res.status}`,
+        verdict: `Échec HTTP ${stationsRes.status}`,
         details: "Le point d'accès n'a pas retourné de statut 200.",
       };
     } catch (err: any) {
       return {
-        endpoint_url: url,
+        endpoint_url: stationsUrl,
         tested_at: new Date().toISOString(),
         latency_ms: Math.round(performance.now() - start),
         passed: false,

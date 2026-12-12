@@ -55,6 +55,44 @@ export interface TelerayFeatureCollection {
   limit?: number;
 }
 
+export interface TelerayRawMeasureProperties {
+  irsnId: number;
+  name: string;
+  publicName: string;
+  owner?: string;
+  measurementDate: string;
+  reseau: string;
+  strategie?: string;
+  statut?: string;
+  validation?: string;
+  libelle?: string;
+  doseRateRaw: number;
+  bruitdefond?: number;
+  type?: string;
+  doseRateNet?: number;
+  measState?: number;
+  validated?: boolean;
+}
+
+export interface TelerayMeasureFeature {
+  type: 'Feature';
+  geometry: {
+    type: 'Point';
+    coordinates: [number, number];
+  };
+  properties: TelerayRawMeasureProperties;
+  _id?: string;
+  time?: string;
+}
+
+export interface TelerayMeasureFeatureCollection {
+  type: 'FeatureCollection';
+  features: TelerayMeasureFeature[];
+  total?: number;
+  skip?: number;
+  limit?: number;
+}
+
 export interface TelerayAccessValidationReport {
   endpoint_url: string;
   tested_at: string;
@@ -82,14 +120,18 @@ export interface TelerayAccessValidationReport {
 export class TelerayConnector {
   public static readonly OFFICIAL_BASE_URL = 'https://teleray.asnr.fr';
   public static readonly OFFICIAL_STATIONS_ENDPOINT = 'https://teleray.asnr.fr/api/stations';
+  public static readonly OFFICIAL_MEASURES_ENDPOINT = 'https://teleray.asnr.fr/api/measures';
   public static readonly LEGACY_REDIRECT_URL = 'https://teleray.irsn.fr';
   public static readonly OFFICIAL_UNIT = 'nSv/h';
 
-  // Cache mémoire uniquement pour les balises authentifiées de l'ASNR (sans jamais synthétiser de mesure)
+  // Cache mémoire uniquement pour les balises et mesures authentifiées de l'ASNR (sans jamais synthétiser de mesure)
   private static cachedStations: TelerayStationFeature[] = [];
+  private static cachedMeasuresByIrsnId: Map<number, TelerayMeasureFeature[]> = new Map();
   private static lastValidationReport: TelerayAccessValidationReport | null = null;
   private static lastFetchTimestamp: number = 0;
+  private static lastMeasuresFetchTimestamp: number = 0;
   private static cacheTimestamp: string | null = null;
+  private static measuresCacheTimestamp: string | null = null;
 
   /**
    * Valide le véritable accès à l'API publique Téléray (ASNR).
@@ -289,6 +331,129 @@ export class TelerayConnector {
     // Aucun cache préalable : indisponible, aucune mesure simulée n'est injectée
     return {
       stations: [],
+      source_status: 'OUTAGE',
+      from_cache: false,
+      cache_timestamp: null,
+      data_nature: 'UNAVAILABLE',
+    };
+  }
+
+  /**
+   * Récupère les dernières mesures gamma réelles Téléray depuis l'API publique ASNR (/api/measures).
+   * Interroge la fenêtre temporelle indexée `time[$gte]` pour obtenir les relevés de l'ensemble du réseau.
+   * En cas de panne, ne synthétise JAMAIS de valeur fictive (sert uniquement le cache authentifié ou UNAVAILABLE).
+   */
+  public static async fetchLatestMeasures(
+    windowMinutes: number = 120,
+    limit: number = 5000
+  ): Promise<{
+    measuresByIrsnId: Map<number, TelerayMeasureFeature[]>;
+    total_measures: number;
+    source_status: 'VERIFIED' | 'UNVERIFIED' | 'OUTAGE';
+    from_cache: boolean;
+    cache_timestamp: string | null;
+    data_nature: DataNature;
+  }> {
+    const now = Date.now();
+    // Cache mémoire 5 minutes pour éviter de saturer le serveur ASNR lors de rafraîchissements rapprochés
+    if (this.cachedMeasuresByIrsnId.size > 0 && now - this.lastMeasuresFetchTimestamp < 5 * 60 * 1000) {
+      let totalCached = 0;
+      this.cachedMeasuresByIrsnId.forEach(arr => {
+        totalCached += arr.length;
+      });
+      return {
+        measuresByIrsnId: this.cachedMeasuresByIrsnId,
+        total_measures: totalCached,
+        source_status: 'VERIFIED',
+        from_cache: true,
+        cache_timestamp: this.measuresCacheTimestamp,
+        data_nature: 'CACHED',
+      };
+    }
+
+    try {
+      const sinceIso = new Date(now - windowMinutes * 60 * 1000).toISOString();
+      const url = `${this.OFFICIAL_MEASURES_ENDPOINT}?time[$gte]=${encodeURIComponent(sinceIso)}&$limit=${limit}&$sort[time]=-1`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'Radiator-French-Radiation-Monitor/1.0',
+        },
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const json = (await res.json()) as TelerayMeasureFeatureCollection;
+        if (json && Array.isArray(json.features) && json.features.length > 0) {
+          const grouped = new Map<number, TelerayMeasureFeature[]>();
+          let validCount = 0;
+
+          for (const feat of json.features) {
+            const irsnId = feat?.properties?.irsnId;
+            const dose = feat?.properties?.doseRateRaw;
+            const measuredAt = feat?.properties?.measurementDate || feat?.time;
+            if (typeof irsnId !== 'number' || typeof dose !== 'number' || !Number.isFinite(dose) || !measuredAt) {
+              continue;
+            }
+            const existing = grouped.get(irsnId) || [];
+            existing.push(feat);
+            grouped.set(irsnId, existing);
+            validCount++;
+          }
+
+          if (grouped.size > 0) {
+            // Trier chaque série du plus ancien au plus récent
+            grouped.forEach((arr, key) => {
+              arr.sort((a, b) => {
+                const ta = new Date(a.properties.measurementDate || a.time || 0).getTime();
+                const tb = new Date(b.properties.measurementDate || b.time || 0).getTime();
+                return ta - tb;
+              });
+              grouped.set(key, arr);
+            });
+
+            this.cachedMeasuresByIrsnId = grouped;
+            this.lastMeasuresFetchTimestamp = now;
+            this.measuresCacheTimestamp = new Date(now).toISOString();
+
+            return {
+              measuresByIrsnId: grouped,
+              total_measures: validCount,
+              source_status: 'VERIFIED',
+              from_cache: false,
+              cache_timestamp: null,
+              data_nature: 'REAL',
+            };
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[TelerayConnector] Live measures fetch failed, maintaining cache or UNAVAILABLE:', err);
+    }
+
+    if (this.cachedMeasuresByIrsnId.size > 0) {
+      let totalCached = 0;
+      this.cachedMeasuresByIrsnId.forEach(arr => {
+        totalCached += arr.length;
+      });
+      return {
+        measuresByIrsnId: this.cachedMeasuresByIrsnId,
+        total_measures: totalCached,
+        source_status: 'OUTAGE',
+        from_cache: true,
+        cache_timestamp: this.measuresCacheTimestamp,
+        data_nature: 'CACHED',
+      };
+    }
+
+    return {
+      measuresByIrsnId: new Map(),
+      total_measures: 0,
       source_status: 'OUTAGE',
       from_cache: false,
       cache_timestamp: null,
