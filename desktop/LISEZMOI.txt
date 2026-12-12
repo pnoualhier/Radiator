@@ -1,0 +1,30 @@
+Radiation France (Radiator) — version desktop
+=============================================
+
+Solution de secours pour utiliser Radiator sur un ordinateur, sans téléphone.
+Le programme lance un petit serveur local et ouvre l'application dans votre
+navigateur : http://localhost:3000/app
+
+Laissez la fenêtre du terminal ouverte pendant l'utilisation ; fermez-la
+(ou Ctrl+C) pour arrêter Radiator. Le dossier « dist » doit rester à côté
+du programme.
+
+Windows : double-cliquez sur radiator.exe. Si SmartScreen affiche
+  « Windows a protégé votre ordinateur », cliquez sur « Informations
+  complémentaires » puis « Exécuter quand même » (binaire non signé).
+
+macOS : le binaire n'est pas signé par Apple. Dans le Terminal, depuis ce
+  dossier :
+      xattr -dr com.apple.quarantine .
+      ./radiator
+
+Linux : ./radiator  (ou installez le paquet .deb : sudo apt install ./radiator_*.deb
+  puis lancez « radiator » ou l'entrée « Radiation France » du menu).
+
+Options (variables d'environnement) :
+  PORT=8080             changer le port (3000 par défaut)
+  RADIATOR_NO_BROWSER=1 ne pas ouvrir le navigateur automatiquement
+  HOST=0.0.0.0          rendre l'application accessible depuis le réseau local
+
+Les valeurs affichées en mode DÉMO sont des données d'essai, pas des mesures.
+En cas d'urgence, suivez exclusivement les consignes des autorités.

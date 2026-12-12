@@ -49,3 +49,6 @@ data/*.sqlite3
 # OS
 .DS_Store
 Thumbs.db
+
+# Desktop release packages
+release/
