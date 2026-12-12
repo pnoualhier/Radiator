@@ -12,7 +12,7 @@ import { NetworkIntegritySupervisor } from './src/connectors/NetworkIntegritySup
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || 'dev-secret-key-change-in-production';
 const IS_PROD = process.env.APP_ENV === 'production';
 const ALLOW_DEMO = process.env.ALLOW_DEMO_DATA === 'true';
