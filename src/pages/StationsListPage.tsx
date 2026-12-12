@@ -269,8 +269,9 @@ export const StationsListPage: React.FC<StationsListPageProps> = ({
                 key={station.id}
                 padding="sm"
                 onClick={() => onSelectStation(station.id)}
-                className="flex items-center justify-between gap-3 hover:border-[#287CA5] transition cursor-pointer group"
+                className="@container hover:border-[#287CA5] transition cursor-pointer group"
               >
+                <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[#174A68] dark:text-[#62B8E4]">
                     {isOpera ? (
@@ -315,8 +316,8 @@ export const StationsListPage: React.FC<StationsListPageProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="flex flex-col items-end text-right">
+                <div className="flex items-center gap-2 shrink-0 border-t border-[var(--rf-app-border)] pt-2 @3xl:border-t-0 @3xl:pt-0">
+                  <div className="flex flex-col items-start text-left mr-auto @3xl:mr-0 @3xl:items-end @3xl:text-right">
                     <div className="flex items-baseline gap-1">
                       <span className="text-lg font-bold tabular-data text-[var(--rf-app-text)]">
                         {displayVal}
@@ -382,6 +383,7 @@ export const StationsListPage: React.FC<StationsListPageProps> = ({
                   )}
 
                   <ChevronRight className="w-4 h-4 text-[var(--rf-app-muted)] shrink-0" />
+                </div>
                 </div>
               </Card>
             );
