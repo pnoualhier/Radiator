@@ -195,6 +195,8 @@ export interface NetworkHealthSummary {
   telemetry_cycle?: string;
   validation_pipeline?: string;
   active_sources_count?: number;
+  connected_sources_count?: number;
+  total_announced_sources?: number;
   healthy_sources_count?: number;
 }
 

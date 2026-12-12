@@ -16,6 +16,8 @@ const PORT = 3000;
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || 'dev-secret-key-change-in-production';
 const IS_PROD = process.env.APP_ENV === 'production';
 const ALLOW_DEMO = process.env.ALLOW_DEMO_DATA === 'true';
+const SYNC_INTERVAL_MS = 10 * 60 * 1000;
+const SYNC_INTERVAL_LABEL = `${SYNC_INTERVAL_MS / 60000} minutes`;
 
 // Canonical in-memory benchmark data matching Python backend
 const SOURCES = [
@@ -1484,10 +1486,15 @@ async function startServer() {
     const telerayActive = LIVE_TELERAY_MEASUREMENTS.size;
     const telerayOffline = Math.max(0, telerayTotal - telerayActive);
     const telerayReadings = Array.from(LIVE_TELERAY_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
+    const citizenReadings =
+      Array.from(LIVE_OPENRADIATION_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0) +
+      Array.from(LIVE_SAFECAST_MEASUREMENTS.values()).reduce((acc, arr) => acc + arr.length, 0);
+    const globalStatus =
+      telerayActive > 0 ? 'OPERATIONAL' : telerayReadings + citizenReadings > 0 ? 'DEGRADED' : 'OFFLINE';
     res.json({
       status: 'ok',
-      global_status: 'OPERATIONAL',
-      database: 'ok',
+      global_status: globalStatus,
+      database: 'in-memory',
       version: '0.1.0',
       environment: process.env.APP_ENV || 'production',
       data_mode: (IS_PROD && !ALLOW_DEMO) ? 'PRODUCTION_STRICT_NO_DEMO' : 'DEMO_BENCHMARK',
@@ -1497,6 +1504,7 @@ async function startServer() {
       today_measurements_received: telerayReadings,
       last_sync_timestamp: lastSyncTime,
       availability_percent: telerayTotal > 0 ? Math.round((telerayActive / telerayTotal) * 1000) / 10 : 0,
+      telemetry_cycle: SYNC_INTERVAL_LABEL,
     });
   });
 
@@ -1610,9 +1618,12 @@ async function startServer() {
       (oradMeasCount > 0 ? 1 : 0) +
       (safecastMeasCount > 0 ? 1 : 0);
 
+    const globalStatus =
+      telerayMeasCount > 0 ? 'OPERATIONAL' : connectedCount > 0 ? 'DEGRADED' : 'OFFLINE';
+
     res.json({
       status: 'OK',
-      global_status: 'OPERATIONAL',
+      global_status: globalStatus,
       last_sync_timestamp: lastSyncTime,
       last_sync_iso: now.toISOString(),
       total_registered_stations: totalRegistered,
@@ -1623,8 +1634,8 @@ async function startServer() {
       teleray_offline_stations: telerayOffline,
       today_measurements_received: totalTodayRecords,
       overall_availability_percent: totalRegistered > 0 ? Math.round((transmittingRecent / totalRegistered) * 1000) / 10 : 0,
-      telemetry_cycle: '10 minutes',
-      validation_pipeline: 'Automatisé (Contrôles physiques ASNR & Métrologie IRSN)',
+      telemetry_cycle: SYNC_INTERVAL_LABEL,
+      validation_pipeline: 'Contrôles serveur locaux (plausibilité physique) — sans certification ASNR/IRSN',
       active_sources_count: connectedCount,
       connected_sources_count: connectedCount,
       catalog_only_sources_count: 6 - connectedCount,
@@ -2513,12 +2524,12 @@ async function startServer() {
     await syncOpenRadiationLive();
     // Initial sync of Safecast open radiation measurements
     await syncSafecastLive();
-    // Periodic refresh every 10 minutes
+    // Periodic refresh
     setInterval(async () => {
       await syncTelerayStations();
       await syncOpenRadiationLive();
       await syncSafecastLive();
-    }, 10 * 60 * 1000);
+    }, SYNC_INTERVAL_MS);
   });
 }
 

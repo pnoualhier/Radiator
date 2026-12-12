@@ -60,7 +60,7 @@ L’interface comprend les modules suivants. Leur présence dans l’application
 
 | Module | Ce que contient l’interface | Limite importante |
 |---|---|---|
-| Tableau de bord | Accueil, station mise en avant, favoris, raccourcis et synthèse du réseau | Certains compteurs de santé du serveur sont des valeurs codées en dur. Ne pas les citer comme état opérationnel réel. |
+| Tableau de bord | Accueil, station mise en avant, favoris, raccourcis et synthèse du réseau | Les compteurs de santé et le statut global (`OPERATIONAL` / `DEGRADED` / `OFFLINE`) sont calculés par le serveur à partir de l'état réel des connecteurs et des mesures reçues ; la persistance reste en mémoire (pas de base de données). |
 | Carte | Carte Leaflet, marqueurs, regroupement, filtres, modes d’affichage et couche d’interpolation | Les couches et valeurs préchargées ne sont pas toutes des mesures vérifiées. L’interpolation est une estimation, pas une mesure continue. |
 | Stations | Recherche par nom, commune, département ou réseau, filtres et favoris | Le catalogue contient des métadonnées et des jeux d’essai ; leur présence ne prouve pas une mesure en direct. |
 | Comparaison | Sélection de stations, courbes et périodes comparables | Les séries fournies en mode DÉMO sont synthétiques. |
