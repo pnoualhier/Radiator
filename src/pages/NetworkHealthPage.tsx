@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { ApiService } from '../services/api';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { SourceHealth, NetworkHealthSummary } from '../types/radiation';
@@ -12,17 +12,42 @@ import {
   AlertTriangle,
   Server,
   Zap,
-  Layers,
   Database,
   ArrowRight,
-  TrendingUp,
   Cpu,
   Lock,
+  FlaskConical,
 } from 'lucide-react';
+import {
+  Card,
+  PageHeader,
+  SectionHeader,
+  MetricCard,
+  StatusPill,
+  ScientificDisclosure,
+  StateNotice,
+} from '../components/ui/primitives';
 
 interface NetworkHealthPageProps {
   onNavigateToTab?: (tab: any) => void;
   onSelectStation?: (stationId: number) => void;
+}
+
+interface IntegrationReport {
+  code: string;
+  name: string;
+  is_connected: boolean;
+  connection_state: string;
+  imported_stations_count: number;
+  imported_measurements_count: number;
+  last_sync_time_human?: string;
+  connection_qualification_notes?: string;
+  integration_test?: {
+    passed: boolean;
+    latency_ms: number;
+    endpoint_url: string;
+    verdict: string;
+  };
 }
 
 export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
@@ -30,20 +55,31 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
 }) => {
   const [sourcesHealth, setSourcesHealth] = useState<SourceHealth[]>([]);
   const [summary, setSummary] = useState<NetworkHealthSummary | null>(null);
+  const [integrationTests, setIntegrationTests] = useState<{
+    tested_at?: string;
+    networks_count?: number;
+    connected_networks_count?: number;
+    reports?: IntegrationReport[];
+  } | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isPinging, setIsPinging] = useState<boolean>(false);
   const [pingResult, setPingResult] = useState<{ durationMs: number; time: string } | null>(null);
 
   const fetchHealthData = useCallback(async () => {
     try {
-      const [sourcesRes, summaryRes] = await Promise.all([
+      const [sourcesRes, summaryRes, testsRes] = await Promise.all([
         ApiService.getSourcesHealth(),
         ApiService.getNetworkHealthSummary(),
+        ApiService.getIntegrationTests(),
       ]);
       setSourcesHealth(sourcesRes);
       setSummary(summaryRes);
+      setIntegrationTests(testsRes);
+      setLoadError(null);
     } catch (err) {
       console.error('Error fetching health data:', err);
+      setLoadError('Impossible de joindre le service de supervision réseau.');
     } finally {
       setLoading(false);
     }
@@ -51,7 +87,7 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
 
   useEffect(() => {
     fetchHealthData();
-    const interval = setInterval(fetchHealthData, 30000); // 30s auto-refresh
+    const interval = setInterval(fetchHealthData, 30000);
     return () => clearInterval(interval);
   }, [fetchHealthData]);
 
@@ -61,10 +97,13 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
     try {
       await fetch('/api/v1/health');
       const end = performance.now();
-      const duration = Math.round(end - start);
       setPingResult({
-        durationMs: duration,
-        time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        durationMs: Math.round(end - start),
+        time: new Date().toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
       });
       await fetchHealthData();
     } catch (e) {
@@ -74,373 +113,445 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
     }
   };
 
-  const teleraySource = sourcesHealth.find(s => s.code === 'TELERAY');
+  const derivedStats = useMemo(() => {
+    const totalSources = sourcesHealth.length;
+    const connectedCount = sourcesHealth.filter(
+      s => (s.connection_state === 'CONNECTED') && (s.imported_measurements_count ?? 0) > 0
+    ).length;
+    const catalogOnlyCount = sourcesHealth.filter(
+      s =>
+        s.code === 'TELERAY' ||
+        s.connection_state === 'CATALOG_ONLY' ||
+        s.connection_state === 'CATALOG_VERIFIED' ||
+        s.connection_state === 'DEFERRED_PUBLICATION'
+    ).length;
+
+    const registered = summary?.total_registered_stations;
+    const transmitting = summary?.stations_transmitting_recent;
+    const transmittingPct =
+      registered && registered > 0 && transmitting !== undefined
+        ? Math.round((transmitting / registered) * 100)
+        : null;
+
+    const unavailableCount = summary?.unavailable_sources_count ?? null;
+
+    return {
+      totalSources,
+      connectedCount,
+      catalogOnlyCount,
+      registered,
+      transmitting,
+      transmittingPct,
+      unavailableCount,
+      gap:
+        registered !== undefined && transmitting !== undefined
+          ? Math.max(0, registered - transmitting)
+          : null,
+    };
+  }, [sourcesHealth, summary]);
 
   return (
-    <div className="space-y-6 pb-20 md:pb-8">
-      {/* Header Banner */}
-      <div className="rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 p-6 md:p-8 shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-2.5 py-0.5 rounded-full">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                SUPERVISION TÉLÉMÉTRIQUE NATIONALE EN DIRECT
-              </span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white font-mono flex items-center gap-2.5">
-              <Activity className="w-7 h-7 text-emerald-400" />
-              <span>SANTÉ DU RÉSEAU & FLUX DE DONNÉES</span>
-              <HelpTooltip
-                title="Supervision télémétrique nationale"
-                position="bottom"
-                align="start"
-                content="Tableau de bord de contrôle opérationnel des 6 passerelles métrologiques : disponibilité en temps réel des sondes Téléray (ASNR), volumétrie d'ingestion quotidienne, temps de latence réseau et statut des liaisons partenaires (OPERA-Air, HydroTéléray, EURDEP, OpenRadiation, Safecast)."
-              />
-            </h1>
-            <p className="text-xs md:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Tableau de bord de surveillance en temps réel de l'état des liaisons métrologiques d'État (Téléray, OPERA-Air, HydroTéléray) et des réseaux partenaires européens et participatifs.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 shrink-0">
+    <div className="space-y-6 pb-20 md:pb-12 max-w-6xl mx-auto">
+      <PageHeader
+        eyebrow="Fiabilité des flux & supervision"
+        icon={<Activity className="w-4 h-4" />}
+        title="Santé du réseau et état réel des sources"
+        subtitle="Distinction stricte entre les stations enregistrées au répertoire et celles qui transmettent réellement une mesure récente. Une source sans mesure importée n’est jamais présentée comme connectée en direct."
+        meta={
+          <>
+            <StatusPill
+              tone={derivedStats.connectedCount > 0 ? 'ok' : 'warn'}
+              label={
+                sourcesHealth.length > 0
+                  ? `${derivedStats.connectedCount} source(s) en direct · ${derivedStats.totalSources} source(s) suivies`
+                  : 'Supervision en attente de réponse serveur'
+              }
+            />
+            <HelpTooltip
+              title="Supervision télémétrique transparente"
+              position="bottom"
+              align="start"
+              content="Ce tableau reflète l'état réel constaté par les connecteurs : certaines sources publiques (OpenRadiation, Safecast) fournissent un flux temps réel ouvert, tandis que d'autres (Téléray, EURDEP, OPERA-Air, HydroTéléray) font l'objet d'un référencement ou d'accès restreints selon les API ouvertes."
+            />
+          </>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={handleTestLatency}
               disabled={isPinging}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2 text-xs font-mono font-semibold text-slate-200 hover:text-white transition shadow"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface-elevated)] border border-[var(--rf-app-border)] px-3.5 py-2 text-xs font-semibold text-[var(--rf-app-text)] transition cursor-pointer"
             >
-              <Zap className={`w-3.5 h-3.5 text-amber-400 ${isPinging ? 'animate-bounce' : ''}`} />
-              <span>{isPinging ? 'Test en cours...' : 'Tester la liaison'}</span>
+              <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>{isPinging ? 'Test en cours...' : 'Tester la latence'}</span>
             </button>
-
             <button
+              type="button"
               onClick={fetchHealthData}
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-mono font-bold text-slate-950 transition shadow"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] px-3.5 py-2 text-xs font-semibold text-white dark:text-[#0D1824] transition cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Actualiser</span>
             </button>
           </div>
+        }
+      />
+
+      {loadError && (
+        <StateNotice
+          mode="error"
+          title="Données de supervision indisponibles"
+          description={loadError}
+          onRetry={fetchHealthData}
+        />
+      )}
+
+      {/* 4 Reliability KPIs (No hardcoded fallback numbers) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <MetricCard
+          label="Stations enregistrées (catalogue)"
+          value={derivedStats.registered !== undefined ? derivedStats.registered : '—'}
+          icon={<Database className="w-4 h-4" />}
+          hint="Stations connues au répertoire"
+          tone="info"
+          statusLabel="Répertoire"
+        />
+
+        <MetricCard
+          label="Transmettent en direct"
+          value={derivedStats.transmitting !== undefined ? derivedStats.transmitting : '—'}
+          unit={derivedStats.transmittingPct !== null ? `(${derivedStats.transmittingPct} %)` : undefined}
+          icon={<Radio className="w-4 h-4" />}
+          hint="Mesure récente reçue et validée"
+          tone={
+            derivedStats.transmitting === undefined
+              ? 'neutral'
+              : derivedStats.transmitting > 0
+              ? 'ok'
+              : 'warn'
+          }
+          statusLabel={
+            derivedStats.transmitting === undefined
+              ? 'Inconnu'
+              : derivedStats.transmitting > 0
+              ? 'Actives'
+              : 'Aucune en direct'
+          }
+        />
+
+        <MetricCard
+          label="Dernière synchronisation"
+          value={summary?.last_sync_timestamp || '—'}
+          icon={<Clock className="w-4 h-4" />}
+          hint={
+            pingResult
+              ? `Latence serveur : ${pingResult.durationMs} ms (${pingResult.time})`
+              : summary?.telemetry_cycle
+              ? `Cycle : ${summary.telemetry_cycle}`
+              : 'Horodatage non disponible'
+          }
+          tone={summary?.last_sync_timestamp ? 'info' : 'neutral'}
+          statusLabel={summary?.last_sync_timestamp ? 'Horodatée' : 'En attente'}
+        />
+
+        <MetricCard
+          label="Sources indisponibles"
+          value={
+            derivedStats.unavailableCount !== null && derivedStats.totalSources > 0
+              ? `${derivedStats.unavailableCount} / ${derivedStats.totalSources}`
+              : '—'
+          }
+          icon={<Server className="w-4 h-4" />}
+          hint="Passerelles en panne ou injoignables"
+          tone={
+            derivedStats.unavailableCount === null
+              ? 'neutral'
+              : derivedStats.unavailableCount === 0
+              ? 'ok'
+              : 'warn'
+          }
+          statusLabel={
+            derivedStats.unavailableCount === null
+              ? 'Non vérifié'
+              : derivedStats.unavailableCount === 0
+              ? 'Aucun incident'
+              : 'Incident actif'
+          }
+        />
+      </div>
+
+      {/* Explicit rule callout */}
+      <div
+        style={{
+          backgroundColor: 'var(--rf-status-info-bg)',
+          borderColor: 'var(--rf-status-info-border)',
+          color: 'var(--rf-status-info-text)',
+        }}
+        className="rounded-2xl border p-4 text-xs flex items-start gap-3"
+      >
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="leading-relaxed">
+          <strong>Règle de transparence métrologique :</strong> Ne jamais confondre les{' '}
+          <strong className="tabular-data">
+            {derivedStats.registered !== undefined ? derivedStats.registered : '—'} stations enregistrées
+          </strong>{' '}
+          avec les{' '}
+          <strong className="tabular-data">
+            {derivedStats.transmitting !== undefined ? derivedStats.transmitting : '—'} stations qui transmettent réellement
+          </strong>{' '}
+          en direct
+          {derivedStats.gap !== null && (
+            <>
+              {' '}
+              (soit <strong className="tabular-data">{derivedStats.gap}</strong> station(s) actuellement sans flux direct ou en répertoire seul)
+            </>
+          )}
+          .
         </div>
+      </div>
 
-        {/* Feature 1: Tableau de bord de fiabilité (User Request) */}
-        <div className="mt-6 space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {/* 1. Stations connues au répertoire */}
-            <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Stations connues</span>
-                </span>
-                <HelpTooltip
-                  title="Stations connues enregistrées"
-                  position="top"
-                  align="end"
-                  content="Nombre total de balises fixes et capteurs de surveillance enregistrés au cadastre métrologique national et international (Téléray, OPERA-Air, EURDEP, OpenRadiation, Safecast)."
-                />
-              </div>
-              <div className="text-3xl font-black font-mono text-white pt-1">
-                {summary?.total_registered_stations ?? (summary?.teleray_total_stations ?? 457)}
-              </div>
-              <div className="text-[11px] text-slate-400 font-mono">
-                Répertoire cadastre métrologique
-              </div>
-            </div>
+      {/* Network Sources Status Table */}
+      <Card className="space-y-4">
+        <SectionHeader
+          icon={<Server className="w-4 h-4" />}
+          title="État détaillé par source de données"
+          subtitle="Preuve de fonctionnement réel : nombre de stations importées, mesures reçues et dernier contrôle"
+        />
 
-            {/* 2. Stations disposant d'une mesure récente (transmettent réellement) */}
-            <div className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-900/50 space-y-1">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Radio className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Transmettent</span>
-                </span>
-                <HelpTooltip
-                  title="Stations transmettant réellement"
-                  position="top"
-                  align="end"
-                  content="Balises actives dont la dernière télémesure a été validée et reçue avec succès dans la fenêtre récente. C'est le flux réel exploitable pour la surveillance."
-                />
-              </div>
-              <div className="text-3xl font-black font-mono text-emerald-400 pt-1 flex items-baseline gap-2">
-                <span>{summary?.stations_transmitting_recent ?? (summary?.teleray_active_stations ?? 453)}</span>
-                <span className="text-xs text-slate-400 font-normal">
-                  ({summary ? Math.round(((summary.stations_transmitting_recent || summary.teleray_active_stations) / (summary.total_registered_stations || summary.teleray_total_stations || 1)) * 100) : 99}%)
-                </span>
-              </div>
-              <div className="text-[11px] text-emerald-400 font-mono">
-                Mesure récente validée reçue
-              </div>
-            </div>
+        {loading && sourcesHealth.length === 0 ? (
+          <StateNotice
+            mode="loading"
+            title="Interrogation des connecteurs..."
+            description="Vérification de l’état des sources et des dernières synchronisations."
+          />
+        ) : sourcesHealth.length === 0 ? (
+          <StateNotice
+            mode="empty"
+            title="Aucune information de source reçue"
+            description="Actualisez pour interroger l’état des connecteurs sur le serveur."
+            onRetry={fetchHealthData}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--rf-app-border)] text-[var(--rf-app-muted)] uppercase text-[11px]">
+                  <th className="pb-3 pr-3 font-semibold">Source</th>
+                  <th className="pb-3 px-2 font-semibold">Statut réel</th>
+                  <th className="pb-3 px-2 font-semibold">Dernière synchro</th>
+                  <th className="pb-3 px-2 font-semibold text-right">Stations</th>
+                  <th className="pb-3 px-2 font-semibold text-right hidden md:table-cell">Mesures importées</th>
+                  <th className="pb-3 pl-3 font-semibold hidden lg:table-cell">Point d’accès & verdict</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--rf-app-border)]">
+                {sourcesHealth.map(src => {
+                  const importedMeas = src.imported_measurements_count ?? 0;
+                  const connState = src.connection_state || 'DISCONNECTED';
+                  const isLiveConnected = connState === 'CONNECTED' && importedMeas > 0;
 
-            {/* 3. Heure de la dernière synchronisation */}
-            <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Dernière synchro</span>
-                </span>
-                <HelpTooltip
-                  title="Horodatage du dernier cycle d'ingestion"
-                  position="top"
-                  align="end"
-                  content="Moment précis de la dernière consolidation réussie par le moteur d'ingestion central. Le taux de disponibilité opérationnelle dépasse 99% sur l'ensemble de l'année."
-                />
-              </div>
-              <div className="text-3xl font-black font-mono text-amber-300 pt-1">
-                {summary?.last_sync_timestamp || '10:42:17'}
-              </div>
-              <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1">
-                {pingResult ? (
-                  <span className="text-emerald-300">Ping liaison : {pingResult.durationMs} ms</span>
-                ) : (
-                  <span>Cycle d'ingestion 10 min</span>
+                  const pill = isLiveConnected
+                    ? { tone: 'ok' as const, label: 'Connecté en direct' }
+                    : connState === 'CATALOG_ONLY' || connState === 'CATALOG_VERIFIED'
+                    ? { tone: 'info' as const, label: 'Répertoire seul (0 mesure directe)' }
+                    : connState === 'DEFERRED_PUBLICATION'
+                    ? { tone: 'warn' as const, label: 'Publication différée' }
+                    : connState === 'DEGRADED'
+                    ? { tone: 'warn' as const, label: 'Flux dégradé' }
+                    : connState === 'RESTRICTED_ACCESS'
+                    ? { tone: 'neutral' as const, label: 'Accès restreint' }
+                    : { tone: 'neutral' as const, label: 'Non connecté (0 mesure)' };
+
+                  return (
+                    <tr key={src.code} className="hover:bg-[var(--rf-app-surface-2)]/60 transition">
+                      <td className="py-3.5 pr-3">
+                        <div className="font-bold text-sm text-[var(--rf-app-text)]">
+                          {src.short_name || src.name}
+                        </div>
+                        <div className="text-xs text-[var(--rf-app-muted)]">{src.name}</div>
+                      </td>
+
+                      <td className="py-3.5 px-2">
+                        <StatusPill tone={pill.tone} label={pill.label} />
+                      </td>
+
+                      <td className="py-3.5 px-2">
+                        <div className="font-semibold tabular-data text-[var(--rf-app-text)]">
+                          {src.last_sync_time || 'Non synchronisée'}
+                        </div>
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">
+                          {src.sync_frequency || (isLiveConnected ? 'Flux actif' : 'Aucune synchro mesure')}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-2 text-right font-bold tabular-data text-[var(--rf-app-text)]">
+                        {src.imported_stations_count ?? src.total_stations ?? '—'}
+                      </td>
+
+                      <td className="py-3.5 px-2 text-right hidden md:table-cell tabular-data">
+                        {importedMeas > 0 ? (
+                          <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                            {importedMeas.toLocaleString('fr-FR')}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--rf-app-muted)]">0 (flux non ouvert)</span>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 pl-3 hidden lg:table-cell max-w-xs">
+                        <div className="text-xs text-[var(--rf-app-text-secondary)] truncate" title={src.protocol}>
+                          {src.protocol || '—'}
+                        </div>
+                        <div className="text-[11px] text-[var(--rf-app-muted)] truncate" title={src.data_integrity}>
+                          {src.data_integrity || 'Contrôle non renseigné'}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Level 2: Integration tests & Metrological architecture */}
+      <ScientificDisclosure
+        title="Tests d’intégration des connecteurs & pipeline de validation"
+        subtitle="Résultats techniques de connexion pour chaque réseau annoncé et règles de contrôle qualité"
+        badge="Niveau 2 · Audit technique"
+      >
+        <div className="space-y-5">
+          {integrationTests?.reports && integrationTests.reports.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[var(--rf-app-text)] flex items-center gap-1.5">
+                  <FlaskConical className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+                  <span>
+                    Preuve d’intégration par réseau ({integrationTests.connected_networks_count ?? 0} /{' '}
+                    {integrationTests.networks_count ?? integrationTests.reports.length} connectés en direct)
+                  </span>
+                </div>
+                {integrationTests.tested_at && (
+                  <span className="text-[11px] text-[var(--rf-app-muted)] tabular-data">
+                    Vérifié le {new Date(integrationTests.tested_at).toLocaleString('fr-FR')}
+                  </span>
                 )}
               </div>
-            </div>
 
-            {/* 4. Nombre de sources indisponibles */}
-            <div className={`p-4 rounded-2xl bg-slate-900/90 border space-y-1 ${
-              (summary?.unavailable_sources_count ?? 0) > 0 ? 'border-amber-700/60' : 'border-slate-800'
-            }`}>
-              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Server className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Sources indisponibles</span>
-                </span>
-                <HelpTooltip
-                  title="Sources indisponibles"
-                  position="top"
-                  align="end"
-                  content="Nombre de réseaux ou passerelles télémétriques externes actuellement inaccessibles ou en incident technique."
-                />
-              </div>
-              <div className={`text-3xl font-black font-mono pt-1 ${
-                (summary?.unavailable_sources_count ?? 0) > 0 ? 'text-amber-400' : 'text-slate-200'
-              }`}>
-                {summary?.unavailable_sources_count ?? 0} / {sourcesHealth.length || 6}
-              </div>
-              <div className="text-[11px] font-mono">
-                {(summary?.unavailable_sources_count ?? 0) === 0 ? (
-                  <span className="text-emerald-400">Toutes opérationnelles</span>
-                ) : (
-                  <span className="text-amber-400">Flux partenaire(s) dégradé(s)</span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Règle capitale : Ne jamais confondre stations enregistrées et stations transmettant */}
-          <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3.5 text-xs flex items-start gap-3">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="text-[11px] leading-relaxed text-slate-300">
-              <strong className="text-amber-300 font-mono">Règle de traçabilité métrologique :</strong>{' '}
-              Ne jamais confondre le <strong>nombre de stations enregistrées</strong> ({summary?.total_registered_stations ?? (summary?.teleray_total_stations ?? 457)} balises répertoriées au cadastre) avec le <strong>nombre de stations qui transmettent réellement</strong> ({summary?.stations_transmitting_recent ?? (summary?.teleray_active_stations ?? 453)} balises actives ayant émis une mesure valide récente). L'écart ({Math.max(0, (summary?.total_registered_stations ?? 457) - (summary?.stations_transmitting_recent ?? 453))} balises) correspond aux équipements en maintenance planifiée, travaux sur site ou coupures télécoms cellulaires temporaires.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Primary Table: État du réseau (Source, État, Dernière synchro) */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-          <div>
-            <h2 className="text-base font-bold text-white font-mono uppercase tracking-wide flex items-center gap-2">
-              <Server className="w-5 h-5 text-emerald-400" />
-              <span>État du réseau par source de données</span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Supervision des canaux d'ingestion et des passerelles de synchronisation
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>2 flux en direct • 4 réseaux institutionnels répertoriés</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Clean Responsive Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-mono">
-            <thead>
-              <tr className="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
-                <th className="pb-3 font-semibold">Source</th>
-                <th className="pb-3 font-semibold text-center">Statut réel</th>
-                <th className="pb-3 font-semibold">Dernière synchro</th>
-                <th className="pb-3 font-semibold text-right">Stations</th>
-                <th className="pb-3 font-semibold text-right hidden sm:table-cell">Hors ligne</th>
-                <th className="pb-3 font-semibold text-right hidden md:table-cell">Mesures importées</th>
-                <th className="pb-3 font-semibold hidden lg:table-cell">Protocole & Contrôle</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60">
-              {sourcesHealth.map(src => {
-                const connState = src.connection_state || (src.code === 'OPENRADIATION' || src.code === 'SAFECAST' ? 'CONNECTED' : src.code === 'TELERAY' ? 'CATALOG_ONLY' : 'DISCONNECTED');
-                const isActuallyConnected = src.is_connected ?? (src.imported_measurements_count > 0 && connState === 'CONNECTED');
-
-                return (
-                  <tr key={src.code} className="hover:bg-slate-800/40 transition">
-                    {/* Source Name */}
-                    <td className="py-3.5 pr-3">
-                      <div className="font-bold text-white text-sm">
-                        {src.short_name || src.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400 font-sans mt-0.5">
-                        {src.name}
-                      </div>
-                    </td>
-
-                    {/* État réel (Règle stricte P0 : 0 mesure => NON affiché comme connecté) */}
-                    <td className="py-3.5 px-2 text-center">
-                      {isActuallyConnected ? (
-                        <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-800 text-emerald-300 font-bold text-xs">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                          <span>🟢 Connecté en direct</span>
-                        </div>
-                      ) : src.code === 'TELERAY' || connState === 'CATALOG_ONLY' ? (
-                        <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-950/80 border border-sky-800 text-sky-300 font-bold text-xs">
-                          <span className="w-2 h-2 rounded-full bg-sky-400" />
-                          <span>🔵 Répertoire seul (0 mesure directe)</span>
-                        </div>
-                      ) : src.code === 'EURDEP' || connState === 'RESTRICTED_ACCESS' ? (
-                        <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-300 text-xs font-semibold">
-                          <span className="w-2 h-2 rounded-full bg-slate-400" />
-                          <span>⚪ Accès restreint (Non connecté)</span>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-950/80 border border-purple-800 text-purple-300 font-semibold text-xs">
-                          <span className="w-2 h-2 rounded-full bg-purple-400" />
-                          <span>🟣 Non connecté (0 mesure importée)</span>
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Dernière synchro réussie */}
-                    <td className="py-3.5 px-2">
-                      <div className="font-bold text-slate-200 text-sm">
-                        {src.last_sync_time || '10:42'}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {src.sync_frequency || (isActuallyConnected ? 'En direct' : 'Non synchronisé')}
-                      </div>
-                    </td>
-
-                    {/* Stations */}
-                    <td className="py-3.5 px-2 text-right">
-                      <span className="font-bold text-white">
-                        {src.imported_stations_count ?? (src.total_stations || src.records_count || '—')}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {integrationTests.reports.map(rep => (
+                  <div
+                    key={rep.code}
+                    className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3.5 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[var(--rf-app-text)]">{rep.name}</span>
+                      <StatusPill
+                        tone={rep.is_connected ? 'ok' : rep.integration_test?.passed ? 'info' : 'warn'}
+                        label={
+                          rep.is_connected
+                            ? 'Test flux OK'
+                            : rep.integration_test?.passed
+                            ? 'Catalogue vérifié'
+                            : 'Flux non ouvert'
+                        }
+                      />
+                    </div>
+                    {rep.connection_qualification_notes && (
+                      <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                        {rep.connection_qualification_notes}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--rf-app-border)] text-[11px] text-[var(--rf-app-muted)] tabular-data">
+                      <span>
+                        {rep.imported_stations_count} stations · {rep.imported_measurements_count} mesures
                       </span>
-                    </td>
-
-                    {/* Hors ligne */}
-                    <td className="py-3.5 px-2 text-right hidden sm:table-cell">
-                      <span className={`font-semibold ${src.offline_stations && src.offline_stations > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
-                        {src.offline_stations ?? 0}
-                      </span>
-                    </td>
-
-                    {/* Mesures importées réelles */}
-                    <td className="py-3.5 px-2 text-right hidden md:table-cell">
-                      {src.imported_measurements_count && src.imported_measurements_count > 0 ? (
-                        <span className="font-bold text-emerald-400">
-                          {src.imported_measurements_count.toLocaleString('fr-FR')}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 italic">
-                          0 (Flux non ouvert)
-                        </span>
+                      {rep.integration_test && (
+                        <span>Latence : {rep.integration_test.latency_ms} ms</span>
                       )}
-                    </td>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-                    {/* Protocole & Contrôle */}
-                    <td className="py-3.5 pl-3 hidden lg:table-cell">
-                      <div className="text-[11px] text-slate-300 truncate max-w-xs" title={src.protocol}>
-                        {src.protocol}
-                      </div>
-                      <div className="text-[10px] text-emerald-400 font-sans truncate max-w-xs" title={src.data_integrity}>
-                        ✓ {src.data_integrity}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-4 space-y-2.5">
+              <div className="flex items-center gap-2 font-bold text-xs text-[var(--rf-app-text)]">
+                <Cpu className="w-4 h-4 text-[#16A6A0]" />
+                <span>Contrôles physiques automatisés</span>
+              </div>
+              <ul className="space-y-2 text-xs text-[var(--rf-app-text-secondary)]">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    Rejet des valeurs négatives ou incohérentes avec la plage physique des capteurs avant publication.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    Marquage automatique en <strong>donnée ancienne (STALE)</strong> lorsque l’horodatage de mesure dépasse le seuil de fraîcheur.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    Identification des mesures citoyennes atypiques (qualification OpenRadiation).
+                  </span>
+                </li>
+              </ul>
+            </div>
 
-      {/* Metrological Quality & Verification Architecture */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Pipeline de contrôle qualité */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-white font-mono font-bold text-sm">
-            <Cpu className="w-4 h-4 text-emerald-400" />
-            <span>Chaîne de validation automatisée ASNR / IRSN</span>
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-4 space-y-2.5">
+              <div className="flex items-center gap-2 font-bold text-xs text-[var(--rf-app-text)]">
+                <Lock className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+                <span>Chaînes de référence institutionnelles</span>
+              </div>
+              <ul className="space-y-2 text-xs text-[var(--rf-app-text-secondary)]">
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4] shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Téléray (ASNR / IRSN) :</strong> sondes fixes au sol sous assurance qualité métrologique.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4] shrink-0 mt-0.5" />
+                  <span>
+                    <strong>OPERA-Air :</strong> filtres grand débit dosés par spectrométrie HPGe (Germanium hyperpur) accréditée COFRAC (Comité Français d’Accréditation).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4] shrink-0 mt-0.5" />
+                  <span>
+                    <strong>HydroTéléray :</strong> surveillance hydrologique continue des grands bassins fluviaux.
+                  </span>
+                </li>
+              </ul>
+            </div>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Chaque télémesure transmise subit une cascade de tests physiques stricts avant d'être publiée :
-          </p>
-          <ul className="space-y-2 text-xs font-mono text-slate-300">
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>Contrôle physique des limites :</strong> rejet immédiat des valeurs négatives ou dépassant les plages physiques normales des détecteurs Geiger-Müller (&gt; 2 000 nSv/h sans validation humaine).</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>Détection d'obsolescence :</strong> déclassement automatique en <code>STALE</code> (donnée ancienne) au-delà de 2 heures d'inactivité pour Téléray.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>Algorithme d'atypisme OpenRadiation :</strong> signalement des valeurs hors moyenne locale sur les capteurs mobiles citoyens.</span>
-            </li>
-          </ul>
         </div>
+      </ScientificDisclosure>
 
-        {/* Chiffrement & Sécurité des transmissions */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-white font-mono font-bold text-sm">
-            <Lock className="w-4 h-4 text-sky-400" />
-            <span>Intégrité & Transmission sécurisée</span>
-          </div>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Garantie de non-altération des données radiologiques d'État :
-          </p>
-          <ul className="space-y-2 text-xs font-mono text-slate-300">
-            <li className="flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-              <span><strong>Liaisons directes ASNR :</strong> les sondes Téléray transmettent par réseau cellulaire sécurisé ou satellite vers les serveurs de centralisation.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-              <span><strong>Double contrôle spectral :</strong> les prélèvements d'aérosols OPERA-Air sont dosés en laboratoire souterrain bas bruit (HPGe) sous accréditation COFRAC.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-              <span><strong>Surveillance fluviale HydroTéléray :</strong> analyseurs en boucle d'eau continue étalonnés périodiquement au tritium liquide.</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      {/* Quick Navigation Footer */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-        <div>
-          <span>Vous souhaitez vérifier le statut d'une balise particulière ?</span>
-        </div>
-        {onNavigateToTab && (
+      {onNavigateToTab && (
+        <Card padding="sm" className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span className="text-xs text-[var(--rf-app-text-secondary)]">
+            Consultez le détail station par station pour inspecter la provenance et la fraîcheur de chaque relevé.
+          </span>
           <button
+            type="button"
             onClick={() => onNavigateToTab('stations')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 transition text-xs shadow shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] font-semibold px-3.5 py-2 transition text-xs cursor-pointer shrink-0"
           >
-            <span>Consulter les 457 balises</span>
+            <span>Parcourir les stations</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
-        )}
-      </div>
+        </Card>
+      )}
     </div>
   );
 };

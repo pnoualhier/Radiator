@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 import type { Measurement, StationStatistics } from '../types/radiation';
 import { safeFormatDate } from '../utils/dateUtils';
+import { useChartTheme } from '../hooks/useChartTheme';
+import { Card } from './ui/primitives';
 
 interface RadiationChartProps {
   measurements: Measurement[];
@@ -25,14 +27,14 @@ export const RadiationChart: React.FC<RadiationChartProps> = ({
   unit = 'nSv/h',
   onPeriodChange,
 }) => {
-  const [selectedPeriod, setSelectedPeriod] = useState<number>(168); // 7 days default
+  const [selectedPeriod, setSelectedPeriod] = useState<number>(168);
+  const chartTheme = useChartTheme();
 
   const handlePeriodClick = (hours: number) => {
     setSelectedPeriod(hours);
     if (onPeriodChange) onPeriodChange(hours);
   };
 
-  // Format data points for Recharts
   const chartData = measurements.map(m => {
     const d = new Date(m.measured_at);
     const validTime = isNaN(d.getTime()) ? 0 : d.getTime();
@@ -49,131 +51,116 @@ export const RadiationChart: React.FC<RadiationChartProps> = ({
   });
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-xs">
-      {/* Header with period toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+    <Card className="space-y-4">
+      {/* Header + Period selector */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rf-app-border)]">
         <div>
-          <h3 className="text-sm font-semibold text-white">Évolution chronologique du débit de dose</h3>
-          <p className="text-xs text-slate-400">
-            Unité de référence : <span className="font-mono text-amber-400 font-semibold">{unit}</span>
+          <h3 className="text-sm sm:text-base font-bold text-[var(--rf-app-text)]">
+            Évolution chronologique des mesures
+          </h3>
+          <p className="text-xs text-[var(--rf-app-muted)] mt-0.5">
+            Unité affichée :{' '}
+            <span className="font-semibold text-[#174A68] dark:text-[#62B8E4]">{unit}</span>
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg bg-slate-800/80 p-0.5 text-xs font-medium">
-          <button
-            onClick={() => handlePeriodClick(24)}
-            className={`rounded-md px-2.5 py-1 transition ${
-              selectedPeriod === 24
-                ? 'bg-amber-500 text-slate-950 font-bold shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            24 h
-          </button>
-          <button
-            onClick={() => handlePeriodClick(168)}
-            className={`rounded-md px-2.5 py-1 transition ${
-              selectedPeriod === 168
-                ? 'bg-amber-500 text-slate-950 font-bold shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            7 jours
-          </button>
-          <button
-            onClick={() => handlePeriodClick(720)}
-            className={`rounded-md px-2.5 py-1 transition ${
-              selectedPeriod === 720
-                ? 'bg-amber-500 text-slate-950 font-bold shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            30 jours
-          </button>
+        <div className="inline-flex rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] p-1 text-xs font-semibold">
+          {[
+            { hours: 24, label: '24 h' },
+            { hours: 168, label: '7 jours' },
+            { hours: 720, label: '30 jours' },
+          ].map(opt => (
+            <button
+              key={opt.hours}
+              type="button"
+              onClick={() => handlePeriodClick(opt.hours)}
+              className={`rounded-lg px-3 py-1 transition cursor-pointer ${
+                selectedPeriod === opt.hours
+                  ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824] shadow-xs'
+                  : 'text-[var(--rf-app-text-secondary)] hover:text-[var(--rf-app-text)]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Numerical statistics bar */}
+      {/* Statistics summary */}
       {statistics && statistics.count > 0 && (
-        <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/60">
-          <div>
-            <div className="text-slate-400 text-[11px]">Minimum</div>
-            <div className="font-mono font-bold text-sky-400 text-sm mt-0.5">
-              {statistics.minimum?.toFixed(1) ?? '—'} <span className="text-[10px] font-normal">{unit}</span>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          {[
+            { label: 'Minimum', value: statistics.minimum },
+            { label: 'Moyenne', value: statistics.average },
+            { label: 'Médiane', value: statistics.median },
+            { label: 'Maximum', value: statistics.maximum },
+          ].map(item => (
+            <div
+              key={item.label}
+              className="rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] p-2.5"
+            >
+              <div className="text-xs text-[var(--rf-app-muted)]">{item.label}</div>
+              <div className="text-sm font-bold tabular-data text-[var(--rf-app-text)] mt-0.5">
+                {item.value?.toFixed(1) ?? '—'}{' '}
+                <span className="text-xs font-normal text-[var(--rf-app-muted)]">{unit}</span>
+              </div>
             </div>
-          </div>
-          <div>
-            <div className="text-slate-400 text-[11px]">Moyenne</div>
-            <div className="font-mono font-bold text-emerald-400 text-sm mt-0.5">
-              {statistics.average?.toFixed(1) ?? '—'} <span className="text-[10px] font-normal">{unit}</span>
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400 text-[11px]">Médiane</div>
-            <div className="font-mono font-bold text-slate-200 text-sm mt-0.5">
-              {statistics.median?.toFixed(1) ?? '—'} <span className="text-[10px] font-normal">{unit}</span>
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400 text-[11px]">Maximum</div>
-            <div className="font-mono font-bold text-amber-400 text-sm mt-0.5">
-              {statistics.maximum?.toFixed(1) ?? '—'} <span className="text-[10px] font-normal">{unit}</span>
-            </div>
-          </div>
+          ))}
         </div>
       )}
 
-      {/* Chart container */}
-      <div className="mt-4 h-60 w-full">
+      {/* Chart */}
+      <div className="h-64 w-full">
         {chartData.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-slate-500">
-            Aucune mesure enregistrée sur cette période
+          <div className="h-full flex items-center justify-center text-sm text-[var(--rf-app-muted)]">
+            Aucune mesure disponible sur cette période.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
               <defs>
                 <linearGradient id="radiationGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor={chartTheme.primaryFill} stopOpacity={0.32} />
+                  <stop offset="95%" stopColor={chartTheme.primaryFill} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.gridColor} vertical={false} />
               <XAxis
                 dataKey="formattedTime"
-                stroke="#64748b"
-                tick={{ fontSize: 10 }}
+                stroke={chartTheme.axisColor}
+                tick={{ fontSize: 11, fill: chartTheme.tickColor }}
                 minTickGap={25}
               />
               <YAxis
-                stroke="#64748b"
-                tick={{ fontSize: 10 }}
+                stroke={chartTheme.axisColor}
+                tick={{ fontSize: 11, fill: chartTheme.tickColor }}
                 domain={['auto', 'auto']}
                 unit={` ${unit}`}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0f172a',
-                  borderColor: '#334155',
-                  borderRadius: '0.5rem',
+                  backgroundColor: chartTheme.tooltipBg,
+                  borderColor: chartTheme.tooltipBorder,
+                  borderRadius: '12px',
                   fontSize: '12px',
-                  color: '#f8fafc',
+                  color: chartTheme.tooltipText,
+                  boxShadow: '0 10px 25px rgba(16, 29, 43, 0.14)',
                 }}
-                formatter={(val: any) => [
+                formatter={(val: unknown) => [
                   val != null ? `${Number(val).toFixed(1)} ${unit}` : '—',
-                  'Débit de dose',
+                  'Mesure',
                 ]}
-                labelFormatter={(label) => `Mesure : ${label}`}
+                labelFormatter={label => `Horodatage : ${label}`}
               />
               {statistics?.average && (
                 <ReferenceLine
                   y={statistics.average}
-                  stroke="#10b981"
+                  stroke={chartTheme.accentStroke}
                   strokeDasharray="4 4"
                   label={{
-                    value: `Moy: ${statistics.average.toFixed(1)}`,
-                    fill: '#10b981',
-                    fontSize: 10,
+                    value: `Moyenne : ${statistics.average.toFixed(1)}`,
+                    fill: chartTheme.accentStroke,
+                    fontSize: 11,
                     position: 'insideTopRight',
                   }}
                 />
@@ -181,8 +168,8 @@ export const RadiationChart: React.FC<RadiationChartProps> = ({
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#f59e0b"
-                strokeWidth={2}
+                stroke={chartTheme.primaryStroke}
+                strokeWidth={2.2}
                 fillOpacity={1}
                 fill="url(#radiationGrad)"
               />
@@ -190,6 +177,6 @@ export const RadiationChart: React.FC<RadiationChartProps> = ({
           </ResponsiveContainer>
         )}
       </div>
-    </div>
+    </Card>
   );
 };

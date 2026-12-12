@@ -8,22 +8,20 @@ import {
   Radio,
   Server,
   Clock,
-  Layers,
   X,
   ShieldCheck,
   CheckCircle2,
   HardDrive,
-  Info,
-  Calendar,
-  Zap,
   Globe,
   AlertTriangle,
   ArrowRight,
+  Check,
 } from 'lucide-react';
 import { getOfflineCenterStats, type OfflineCenterStats } from '../offline/db';
 import type { AuditTimestamps } from '../types/radiation';
 import { safeFormatTime, safeFormatDateTime } from '../utils/dateUtils';
 import { HelpTooltip } from './HelpTooltip';
+import { StatusPill } from './ui/primitives';
 
 interface OfflineCenterModalProps {
   isOpen: boolean;
@@ -52,11 +50,12 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      getOfflineCenterStats().then(s => setStats(s)).catch(() => {});
+      getOfflineCenterStats()
+        .then(s => setStats(s))
+        .catch(() => {});
     }
   }, [isOpen, lastSyncTimestamp]);
 
-  // Handle immediate test reconnection
   const handleTestConnection = async () => {
     setIsPinging(true);
     setPingSuccess(null);
@@ -79,78 +78,133 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
 
   if (!isOpen) return null;
 
-  const displayLastSync = safeFormatTime(
-    auditTimestamps?.cache_timestamp || lastSyncTimestamp,
-    { hour: '2-digit', minute: '2-digit' },
-    stats?.lastSyncFormatted || '10:42'
-  );
+  const cacheAnchor = auditTimestamps?.cache_timestamp || lastSyncTimestamp;
+  const displayLastSync = cacheAnchor
+    ? safeFormatTime(cacheAnchor, { hour: '2-digit', minute: '2-digit' }, stats?.lastSyncFormatted || 'Non disponible')
+    : stats?.lastSyncFormatted || 'Non disponible';
 
-  const telerayCount = stats?.telerayStationsCount ?? 457;
-  const measurementsCount = stats?.telerayMeasurementsCount ?? 12480;
-  const maxAgeFormatted = stats?.maxAgeFormatted ?? '3 h 12';
+  const telerayCount = stats?.telerayStationsCount ?? 0;
+  const measurementsCount = stats?.telerayMeasurementsCount ?? 0;
+  const maxAgeFormatted = stats?.maxAgeFormatted ?? 'Non déterminée';
+
+  const relativeCacheAge = (() => {
+    if (!cacheAnchor) return 'Aucune copie horodatée';
+    const t = new Date(cacheAnchor).getTime();
+    if (isNaN(t)) return 'Horodatage invalide';
+    const diffMins = Math.max(0, Math.floor((Date.now() - t) / 60000));
+    if (diffMins < 1) return "Moins d'une minute";
+    if (diffMins < 60) return `Il y a ${diffMins} min`;
+    const diffH = Math.floor(diffMins / 60);
+    return `Il y a ${diffH} h ${diffMins % 60} min`;
+  })();
+
+  const offlineModules = [
+    {
+      title: 'Accueil et carte en cache',
+      desc: 'Repères cartographiques et dernières valeurs enregistrées',
+      tab: 'home',
+    },
+    {
+      title: 'Répertoire des stations',
+      desc: 'Stations mémorisées avec recherche locale par commune ou département',
+      tab: 'stations',
+    },
+    {
+      title: 'Fiches détaillées et transparence',
+      desc: 'Provenance, horodatage et historique déjà mis en cache',
+      tab: 'stations',
+    },
+    {
+      title: 'Comparateur de stations',
+      desc: 'Comparaison multi-stations sur les séries disponibles localement',
+      tab: 'compare',
+    },
+    {
+      title: 'Santé et fiabilité des sources',
+      desc: 'Dernier état connu des connecteurs avant perte de connexion',
+      tab: 'health',
+    },
+    {
+      title: 'Grandeurs et unités',
+      desc: 'Guide pédagogique des unités (nSv/h, µSv/h, Bq/m³, Bq/L)',
+      tab: 'types',
+    },
+    {
+      title: 'Méthodologie et sources',
+      desc: 'Explications scientifiques, géologie, météo et licences',
+      tab: 'info',
+    },
+  ];
+
+  const onlineOnlyFeatures = [
+    {
+      title: 'Synchronisation en direct des sources',
+      desc: 'Interrogation des flux ASNR/Téléray, EURDEP, OpenRadiation et Safecast',
+    },
+    {
+      title: 'Téléchargement de nouveaux historiques',
+      desc: "Séries temporelles pour des stations jamais ouvertes localement auparavant",
+    },
+    {
+      title: 'Vérification des alertes officielles',
+      desc: 'Récupération des derniers communiqués et flux de vigilance',
+    },
+    {
+      title: 'Contrôle des mises à jour logicielles',
+      desc: 'Vérification auprès du serveur de publication de l’application',
+    },
+  ];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="offline-center-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in"
     >
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-slate-950 border border-slate-800 p-6 shadow-2xl text-slate-100 flex flex-col space-y-6">
-        
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border-strong)] p-5 sm:p-6 shadow-2xl text-[var(--rf-app-text)] flex flex-col space-y-5">
         {/* Header Section */}
-        <div className="flex items-start justify-between border-b border-slate-800/80 pb-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--rf-app-border)] pb-4">
           <div className="flex items-start gap-3">
             <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
-                isOnline
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-              }`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+              style={{
+                backgroundColor: isOnline ? 'var(--rf-status-ok-bg)' : 'var(--rf-status-warn-bg)',
+                borderColor: isOnline ? 'var(--rf-status-ok-border)' : 'var(--rf-status-warn-border)',
+                color: isOnline ? 'var(--rf-status-ok-text)' : 'var(--rf-status-warn-text)',
+              }}
             >
-              {isOnline ? (
-                <Wifi className="w-5 h-5 text-emerald-400" />
-              ) : (
-                <WifiOff className="w-5 h-5 text-amber-400 animate-pulse" />
-              )}
+              {isOnline ? <Wifi className="w-5 h-5" /> : <WifiOff className="w-5 h-5" />}
             </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 id="offline-center-title" className="text-xl font-bold font-mono tracking-tight text-white">
-                  Centre d'Information Hors Connexion
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="offline-center-title" className="text-lg font-bold text-[var(--rf-app-text)]">
+                  Centre de données hors connexion
                 </h2>
-                <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-[10px] font-mono text-slate-300">
-                  IndexedDB
+                <span className="rounded-md bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--rf-app-muted)]">
+                  IndexedDB local
                 </span>
                 <HelpTooltip
-                  title="Résilience & Stockage Local IndexedDB"
+                  title="Stockage local IndexedDB"
                   position="bottom"
                   align="start"
-                  content="Ce centre détaille l'état de la base de données locale stockée dans votre navigateur (IndexedDB). Toutes les stations et leurs dernières mesures restent consultables même sans connexion réseau Internet."
+                  content="Détaille l'état réel des données enregistrées localement dans votre navigateur. Les mesures affichées hors ligne conservent leur horodatage d'origine pour éviter toute confusion avec du temps réel."
                 />
               </div>
 
-              {/* Exact Status requested by user */}
-              <div className="mt-1 flex items-center gap-2 font-mono text-xs">
-                {isOnline ? (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    🟢 Vous êtes en ligne (Connexion active)
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-amber-400 font-bold">
-                    <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping"></span>
-                    🟠 Vous êtes hors connexion
-                  </span>
-                )}
-              </div>
+              <StatusPill
+                tone={isOnline ? 'ok' : 'warn'}
+                icon={isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+                label={isOnline ? 'En ligne — connexion réseau active' : 'Hors connexion — lecture du cache local'}
+              />
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent hover:border-slate-800 transition"
+            className="rounded-xl p-2 text-[var(--rf-app-muted)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)] border border-transparent hover:border-[var(--rf-app-border)] transition cursor-pointer"
             aria-label="Fermer le centre d'information"
           >
             <X className="w-5 h-5" />
@@ -158,151 +212,123 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center justify-between border-b border-slate-800/60 pb-2 text-xs font-mono">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveTab('summary')}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-                activeTab === 'summary'
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              }`}
-            >
-              Dernières données
-            </button>
-            <button
-              onClick={() => setActiveTab('networks')}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-                activeTab === 'networks'
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              }`}
-            >
-              Inventaire des réseaux ({stats?.networks?.length ?? 4})
-            </button>
-            <button
-              onClick={() => setActiveTab('chain')}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-                activeTab === 'chain'
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              }`}
-            >
-              Chaîne d'horodatage
-            </button>
-            <button
-              onClick={() => setActiveTab('pages')}
-              className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-                activeTab === 'pages'
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              }`}
-            >
-              Disponibilité des pages
-            </button>
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--rf-app-border)] pb-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'summary', label: 'Dernières données' },
+              { id: 'networks', label: `Réseaux en cache (${stats?.networks?.length ?? 0})` },
+              { id: 'chain', label: "Chaîne d'horodatage" },
+              { id: 'pages', label: 'Pages hors ligne' },
+            ].map(tab => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                    active
+                      ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824] shadow-xs'
+                      : 'text-[var(--rf-app-text-secondary)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
           <HelpTooltip
-            title="Diagnostics Hors Connexion"
+            title="Diagnostics hors connexion"
             position="left"
-            content="Basculez entre le résumé des données locales, l'inventaire des réseaux en cache, la chaîne d'horodatage et la matrice de disponibilité des pages hors ligne."
+            content="Consultez le volume réellement stocké localement, l'ancienneté exacte des relevés et les modules utilisables sans réseau."
           />
         </div>
 
-        {/* TAB 1: SUMMARY (Exact format specified by user) */}
+        {/* TAB 1: SUMMARY */}
         {activeTab === 'summary' && (
-          <div className="space-y-5">
-            {/* Main Network Showcase Card: Téléray */}
-            <div className="rounded-2xl border border-amber-600/50 bg-gradient-to-b from-slate-900 via-slate-900/90 to-slate-950 p-5 shadow-xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-                <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-amber-400" />
-                  <span className="text-base font-bold font-mono text-white">
-                    Téléray
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/70 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--rf-app-border)] pb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Radio className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+                  <span className="text-sm font-bold text-[var(--rf-app-text)]">
+                    Stockage local Téléray / ASNR
                   </span>
-                  <span className="text-[10px] bg-amber-500/10 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded-full font-mono">
-                    Réseau national d'alerte ASNR
+                  <span className="text-[11px] bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-muted)] px-2 py-0.5 rounded-md font-medium">
+                    Réseau de référence
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-xs font-mono text-slate-300">
-                  <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Dernière synchronisation :</span>
-                  <strong className="text-white bg-slate-800 px-2 py-0.5 rounded font-bold">
+                <div className="flex items-center gap-1.5 text-xs text-[var(--rf-app-text-secondary)]">
+                  <Clock className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4]" />
+                  <span>Dernier cache :</span>
+                  <strong className="text-[var(--rf-app-text)] bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] px-2 py-0.5 rounded-md tabular-data">
                     {displayLastSync}
                   </strong>
                 </div>
               </div>
 
-              {/* Statistics Grid: Stations, Mesures, Âge max */}
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Stations */}
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 flex flex-col justify-between">
-                  <div className="text-[11px] font-mono uppercase text-slate-400">
-                    Stations
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold font-mono text-white">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3.5 flex flex-col justify-between">
+                  <div className="text-xs font-medium text-[var(--rf-app-muted)]">Stations mémorisées</div>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold tabular-data text-[var(--rf-app-text)]">
                       {telerayCount.toLocaleString('fr-FR')}
                     </span>
-                    <span className="text-xs text-slate-500 font-mono">balises</span>
+                    <span className="text-xs text-[var(--rf-app-muted)]">stations</span>
                   </div>
-                  <div className="mt-1 text-[10px] text-emerald-400 flex items-center gap-1 font-mono">
-                    <CheckCircle2 className="w-3 h-3" /> Disponibles hors-ligne
+                  <div className="mt-1.5 text-[11px] text-[var(--rf-status-ok-text)] flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{telerayCount > 0 ? 'Consultables localement' : 'Cache vide pour Téléray'}</span>
                   </div>
                 </div>
 
-                {/* Mesures */}
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 flex flex-col justify-between">
-                  <div className="text-[11px] font-mono uppercase text-slate-400">
-                    Mesures
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold font-mono text-amber-400">
+                <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3.5 flex flex-col justify-between">
+                  <div className="text-xs font-medium text-[var(--rf-app-muted)]">Mesures conservées</div>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold tabular-data text-[#174A68] dark:text-[#62B8E4]">
                       {measurementsCount.toLocaleString('fr-FR')}
                     </span>
-                    <span className="text-xs text-slate-500 font-mono">relevés</span>
+                    <span className="text-xs text-[var(--rf-app-muted)]">relevés</span>
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-400 font-mono">
-                    Historique 7j & débits récents
+                  <div className="mt-1.5 text-[11px] text-[var(--rf-app-muted)]">
+                    Séries déjà synchronisées
                   </div>
                 </div>
 
-                {/* Données datant au maximum de */}
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 flex flex-col justify-between">
-                  <div className="text-[11px] font-mono uppercase text-amber-300 font-semibold">
-                    Données datant au maximum de :
+                <div className="rounded-xl border border-[var(--rf-status-warn-border)] bg-[var(--rf-status-warn-bg)] p-3.5 flex flex-col justify-between">
+                  <div className="text-xs font-semibold text-[var(--rf-status-warn-text)]">
+                    Ancienneté maximale en cache
                   </div>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold font-mono text-amber-300">
+                  <div className="mt-1">
+                    <span className="text-2xl font-bold tabular-data text-[var(--rf-status-warn-text)]">
                       {maxAgeFormatted}
                     </span>
                   </div>
-                  <div className="mt-1 text-[10px] text-amber-200/80 font-mono">
-                    Tolérance nominale d'analyse
+                  <div className="mt-1.5 text-[11px] text-[var(--rf-status-warn-text)] opacity-90">
+                    Toujours comparée à l'heure actuelle
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Offline Operational Guarantee Box */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2 text-xs">
-              <div className="flex items-center gap-2 font-mono font-semibold text-slate-200">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Fonctionnalités autonomes garanties sans réseau :</span>
+            <div className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/50 p-4 space-y-2.5 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-[var(--rf-app-text)]">
+                <ShieldCheck className="w-4 h-4 text-[#16A6A0]" />
+                <span>Ce qui reste disponible sans connexion Internet</span>
               </div>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-400 text-[11px] pt-1">
-                <li className="flex items-center gap-1.5">
-                  <span className="text-emerald-400">✓</span> Carte interactive complète (tuiles et positions)
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="text-emerald-400">✓</span> Fiches détaillées et graphiques chronologiques
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="text-emerald-400">✓</span> Moteur de recherche géographique et communes
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="text-emerald-400">✓</span> Comparateur multi-balises & stations favorites
-                </li>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--rf-app-text-secondary)]">
+                {[
+                  'Consultation des stations et relevés mémorisés',
+                  'Fiches détaillées et provenance horodatée',
+                  'Recherche géographique sur les données locales',
+                  'Comparateur et favoris sur l’historique en cache',
+                ].map(item => (
+                  <li key={item} className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-[#16A6A0] mt-0.5 shrink-0" />
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -311,97 +337,105 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
         {/* TAB 2: INVENTORY OF ALL CACHED NETWORKS */}
         {activeTab === 'networks' && (
           <div className="space-y-3">
-            <p className="text-xs text-slate-400">
-              Inventaire complet des réseaux environnementaux conservés dans la base locale IndexedDB :
+            <p className="text-xs text-[var(--rf-app-text-secondary)]">
+              Inventaire réel des réseaux présents dans votre base locale IndexedDB :
             </p>
-            <div className="space-y-2.5">
-              {(stats?.networks || []).map((net) => (
-                <div
-                  key={net.sourceCode}
-                  className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-white text-sm">{net.networkName}</span>
-                      <span className="text-[10px] bg-slate-800 px-2 py-0.5 rounded text-slate-300">
-                        {net.sourceCode}
-                      </span>
+            {stats?.networks && stats.networks.length > 0 ? (
+              <div className="space-y-2.5">
+                {stats.networks.map(net => (
+                  <div
+                    key={net.sourceCode}
+                    className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[var(--rf-app-text)] text-sm">{net.networkName}</span>
+                        <span className="text-[11px] bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] px-2 py-0.5 rounded-md font-mono text-[var(--rf-app-muted)]">
+                          {net.sourceCode}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--rf-app-muted)] mt-1">{net.qualityStatus}</div>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-1">
-                      {net.qualityStatus}
-                    </div>
-                  </div>
 
-                  <div className="flex items-center gap-4 text-right">
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase">Stations</div>
-                      <div className="font-bold text-white">{net.stationsCount}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase">Mesures</div>
-                      <div className="font-bold text-amber-400">{net.measurementsCount.toLocaleString('fr-FR')}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase">Âge max</div>
-                      <div className="font-semibold text-slate-300">{net.maxAgeFormatted}</div>
+                    <div className="flex items-center gap-4 text-right tabular-data">
+                      <div>
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">Stations</div>
+                        <div className="font-bold text-[var(--rf-app-text)]">{net.stationsCount}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">Mesures</div>
+                        <div className="font-bold text-[#174A68] dark:text-[#62B8E4]">
+                          {net.measurementsCount.toLocaleString('fr-FR')}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">Âge max</div>
+                        <div className="font-semibold text-[var(--rf-app-text-secondary)]">{net.maxAgeFormatted}</div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 text-xs text-[var(--rf-app-muted)] text-center">
+                Aucun réseau n’est encore enregistré dans la base locale IndexedDB.
+              </div>
+            )}
           </div>
         )}
 
-        {/* TAB 3: RIGOROUS TIMESTAMPS CHAIN */}
+        {/* TAB 3: TIMESTAMPS CHAIN */}
         {activeTab === 'chain' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
-              <div className="text-xs font-mono text-slate-400">
-                La chaîne de traçabilité certifie l'instant physique du capteur, sa validation serveur et son écriture dans votre stockage local :
-              </div>
+            <div className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-3">
+              <p className="text-xs text-[var(--rf-app-text-secondary)]">
+                Séparation explicite entre l'heure physique de la mesure, sa réception serveur et son écriture dans le cache local :
+              </p>
 
-              <div className="space-y-2 font-mono text-xs">
-                {/* 1. Mesure effectuée */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="flex items-center gap-2 text-amber-400 font-semibold">
-                    <Radio className="w-4 h-4 text-amber-400" />
-                    <span>Mesure effectuée à :</span>
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)]">
+                  <div className="flex items-center gap-2 font-semibold text-[var(--rf-app-text)]">
+                    <Radio className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+                    <span>Mesure effectuée par le capteur</span>
                   </div>
-                  <span className="font-bold text-white tracking-wide">
-                    {safeFormatTime(auditTimestamps?.data_timestamp || lastSyncTimestamp)}
+                  <span className="font-bold tabular-data text-[var(--rf-app-text)]">
+                    {auditTimestamps?.data_timestamp || lastSyncTimestamp
+                      ? safeFormatTime(auditTimestamps?.data_timestamp || lastSyncTimestamp)
+                      : 'Indisponible'}
                   </span>
                 </div>
 
-                {/* 2. Reçue par le serveur */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="flex items-center gap-2 text-sky-400 font-semibold">
-                    <Server className="w-4 h-4 text-sky-400" />
-                    <span>Reçue et validée par le serveur :</span>
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)]">
+                  <div className="flex items-center gap-2 font-semibold text-[var(--rf-app-text)]">
+                    <Server className="w-4 h-4 text-[#16A6A0]" />
+                    <span>Récupérée par le serveur Radiation France</span>
                   </div>
-                  <span className="font-bold text-white tracking-wide">
-                    {safeFormatTime(auditTimestamps?.server_timestamp || lastSyncTimestamp)}
+                  <span className="font-bold tabular-data text-[var(--rf-app-text)]">
+                    {auditTimestamps?.server_timestamp || lastSyncTimestamp
+                      ? safeFormatTime(auditTimestamps?.server_timestamp || lastSyncTimestamp)
+                      : 'Indisponible'}
                   </span>
                 </div>
 
-                {/* 3. Mise en cache locale */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="flex items-center gap-2 text-emerald-400 font-semibold">
-                    <Database className="w-4 h-4 text-emerald-400" />
-                    <span>Mise en cache locale (IndexedDB) :</span>
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)]">
+                  <div className="flex items-center gap-2 font-semibold text-[var(--rf-app-text)]">
+                    <Database className="w-4 h-4 text-[var(--rf-status-ok-text)]" />
+                    <span>Écrite en cache local (IndexedDB)</span>
                   </div>
-                  <span className="font-bold text-white tracking-wide">
-                    {safeFormatTime(auditTimestamps?.cache_timestamp || lastSyncTimestamp)}
+                  <span className="font-bold tabular-data text-[var(--rf-app-text)]">
+                    {auditTimestamps?.cache_timestamp || lastSyncTimestamp
+                      ? safeFormatTime(auditTimestamps?.cache_timestamp || lastSyncTimestamp)
+                      : 'Indisponible'}
                   </span>
                 </div>
 
-                {/* 4. Horodatage source */}
                 {auditTimestamps?.source_timestamp && (
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-850 text-slate-400">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-text-secondary)]">
                     <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-slate-500" />
-                      <span>Horodatage d'émission source :</span>
+                      <Clock className="w-4 h-4 text-[var(--rf-app-muted)]" />
+                      <span>Horodatage brut transmis par la source</span>
                     </div>
-                    <span className="text-slate-300">
+                    <span className="font-medium tabular-data">
                       {safeFormatTime(auditTimestamps.source_timestamp)}
                     </span>
                   </div>
@@ -409,105 +443,82 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
               </div>
             </div>
 
-            {/* Storage metric */}
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 px-1">
+            <div className="flex items-center justify-between text-xs text-[var(--rf-app-muted)] px-1">
               <span className="flex items-center gap-1.5">
-                <HardDrive className="w-3.5 h-3.5 text-slate-500" />
-                <span>Espace IndexedDB alloué :</span>
+                <HardDrive className="w-3.5 h-3.5" />
+                <span>Volume estimé du cache local</span>
               </span>
-              <span className="text-slate-300 font-bold">{stats?.storageEstimateMb ?? 4.8} Mo</span>
+              <span className="text-[var(--rf-app-text)] font-bold tabular-data">
+                {stats?.storageEstimateMb !== undefined ? `${stats.storageEstimateMb} Mo` : 'Non disponible'}
+              </span>
             </div>
           </div>
         )}
 
-        {/* TAB 4: PAGES & FUNCTIONALITIES AVAILABILITY (User Request 5) */}
+        {/* TAB 4: PAGES & FUNCTIONALITIES AVAILABILITY */}
         {activeTab === 'pages' && (
           <div className="space-y-4">
-            {/* Header: Exact age of recorded data */}
-            <div className="rounded-2xl border border-amber-600/40 bg-gradient-to-r from-amber-950/30 via-slate-900 to-amber-950/20 p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-300 text-xs flex items-center gap-2 uppercase font-mono">
-                  <Clock className="w-4 h-4 text-amber-400" />
-                  <span>Ancienneté & État des données locales enregistrées</span>
+            <div className="rounded-2xl border border-[var(--rf-status-warn-border)] bg-[var(--rf-status-warn-bg)] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-[var(--rf-status-warn-text)] text-xs flex items-center gap-2">
+                  <Clock className="w-4 h-4 shrink-0" />
+                  <span>Ancienneté réelle des données enregistrées localement</span>
                 </span>
-                <span className="text-[10px] text-slate-400 font-sans bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
-                  Base locale IndexedDB
+                <span className="text-[11px] bg-[var(--rf-app-surface)] text-[var(--rf-app-text-secondary)] px-2 py-0.5 rounded-md border border-[var(--rf-app-border)]">
+                  IndexedDB
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 font-mono text-xs">
-                <div className="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
-                  <span className="text-[10px] uppercase text-slate-500 block">Dernier enregistrement</span>
-                  <span className="text-white font-bold">
-                    {safeFormatDateTime(auditTimestamps?.cache_timestamp || lastSyncTimestamp, 'Aujourd\'hui 10:42')}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="bg-[var(--rf-app-surface)] p-2.5 rounded-xl border border-[var(--rf-app-border)]">
+                  <span className="text-[11px] text-[var(--rf-app-muted)] block">Dernier enregistrement</span>
+                  <span className="text-[var(--rf-app-text)] font-bold tabular-data">
+                    {cacheAnchor ? safeFormatDateTime(cacheAnchor, 'Non disponible') : 'Aucun enregistrement'}
                   </span>
                 </div>
-                <div className="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
-                  <span className="text-[10px] uppercase text-slate-500 block">Âge relatif du cache</span>
-                  <span className="text-amber-300 font-bold">
-                    {(() => {
-                      const tStr = auditTimestamps?.cache_timestamp || lastSyncTimestamp;
-                      if (!tStr) return 'Récemment';
-                      const t = new Date(tStr).getTime();
-                      if (isNaN(t)) return 'Moins de 3 heures';
-                      const diffMins = Math.floor((Date.now() - t) / 60000);
-                      if (diffMins < 1) return 'Moins d\'une minute';
-                      if (diffMins < 60) return `Il y a ${diffMins} min`;
-                      const diffH = Math.floor(diffMins / 60);
-                      return `Il y a ${diffH} h ${diffMins % 60} min`;
-                    })()}
-                  </span>
+                <div className="bg-[var(--rf-app-surface)] p-2.5 rounded-xl border border-[var(--rf-app-border)]">
+                  <span className="text-[11px] text-[var(--rf-app-muted)] block">Âge du cache</span>
+                  <span className="text-[var(--rf-status-warn-text)] font-bold tabular-data">{relativeCacheAge}</span>
                 </div>
-                <div className="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
-                  <span className="text-[10px] uppercase text-slate-500 block">Volume disponible</span>
-                  <span className="text-emerald-400 font-bold">
-                    {telerayCount} balises • {measurementsCount.toLocaleString('fr-FR')} mesures
+                <div className="bg-[var(--rf-app-surface)] p-2.5 rounded-xl border border-[var(--rf-app-border)]">
+                  <span className="text-[11px] text-[var(--rf-app-muted)] block">Volume Téléray local</span>
+                  <span className="text-[var(--rf-app-text)] font-bold tabular-data">
+                    {telerayCount} stations • {measurementsCount.toLocaleString('fr-FR')} mesures
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Distinction between Offline Pages vs Online Pages */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Column A: Pages disponibles hors connexion */}
-              <div className="rounded-2xl border border-emerald-900/60 bg-slate-950/70 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-emerald-900/40 pb-2">
-                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase font-mono">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>Pages Disponibles Hors Connexion</span>
+              {/* Column A: Offline Available */}
+              <div className="rounded-2xl border border-[var(--rf-status-ok-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-2">
+                  <div className="flex items-center gap-2 text-[var(--rf-status-ok-text)] font-bold text-xs">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Disponibles hors connexion</span>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    7 modules
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--rf-status-ok-bg)] text-[var(--rf-status-ok-text)] border border-[var(--rf-status-ok-border)] tabular-data">
+                    {offlineModules.length} modules
                   </span>
                 </div>
 
-                <div className="space-y-2 font-mono text-xs">
-                  {[
-                    { title: 'Accueil & Carte de France', desc: 'Dernière mesure de référence et repères cartographiques en cache', tab: 'home' },
-                    { title: 'Annuaire des Balises', desc: 'Les 457 balises d\'État et capteurs avec recherche par commune', tab: 'stations' },
-                    { title: 'Fiches Balises & Fiche Transparente', desc: 'Traçabilité complète, historique 7j et matrice géologique', tab: 'stations' },
-                    { title: 'Comparateur Multi-Balises', desc: 'Courbes temporelles superposées et contrastes géologiques', tab: 'compare' },
-                    { title: 'Santé & Fiabilité du Réseau', desc: 'Tableau de bord de fiabilité et supervision du cadastre', tab: 'health' },
-                    { title: 'Guide des Types de Mesure', desc: 'Débit gamma, aérosols, tritium et radionucléides', tab: 'types' },
-                    { title: 'Méthodologie & Licences', desc: 'Socles géologiques (granite vs calcaire), météo, mentions', tab: 'info' },
-                  ].map((p, idx) => (
+                <div className="space-y-2 text-xs">
+                  {offlineModules.map((p, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between gap-2 hover:border-emerald-600/40 transition"
+                      className="p-2.5 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] flex items-center justify-between gap-2"
                     >
                       <div className="space-y-0.5 min-w-0">
-                        <div className="font-semibold text-slate-100 flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                          <span className="truncate">{p.title}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-sans truncate">{p.desc}</div>
+                        <div className="font-semibold text-[var(--rf-app-text)] truncate">{p.title}</div>
+                        <div className="text-[11px] text-[var(--rf-app-muted)] truncate">{p.desc}</div>
                       </div>
                       {onNavigateToTab && (
                         <button
+                          type="button"
                           onClick={() => {
                             onNavigateToTab(p.tab);
                             onClose();
                           }}
-                          className="shrink-0 p-1 text-slate-400 hover:text-emerald-400 transition"
+                          className="shrink-0 p-1.5 rounded-lg text-[var(--rf-app-muted)] hover:text-[#174A68] dark:hover:text-[#62B8E4] hover:bg-[var(--rf-app-surface-2)] transition cursor-pointer"
                           title="Accéder à la page"
                         >
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -518,43 +529,34 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
                 </div>
               </div>
 
-              {/* Column B: Fonctionnalités nécessitant une connexion */}
-              <div className="rounded-2xl border border-amber-900/50 bg-slate-950/70 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-amber-900/40 pb-2">
-                  <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase font-mono">
-                    <Globe className="w-4 h-4 text-amber-400" />
-                    <span>Nécessitent une Connexion</span>
+              {/* Column B: Online Required */}
+              <div className="rounded-2xl border border-[var(--rf-status-warn-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-2">
+                  <div className="flex items-center gap-2 text-[var(--rf-status-warn-text)] font-bold text-xs">
+                    <Globe className="w-4 h-4" />
+                    <span>Nécessitent une connexion</span>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                    En ligne
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--rf-status-warn-bg)] text-[var(--rf-status-warn-text)] border border-[var(--rf-status-warn-border)]">
+                    Réseau requis
                   </span>
                 </div>
 
-                <div className="space-y-2 font-mono text-xs">
-                  {[
-                    { title: 'Synchronisation Téléray / ASNR', desc: 'Interrogation instantanée des flux de télémesures en direct' },
-                    { title: 'Téléchargement de nouvelles séries', desc: 'Historique distant pour des balises jamais ouvertes localement' },
-                    { title: 'Recherche GPS étendue', desc: 'Géocodage d\'adresses pour des localités non répertoriées en mémoire' },
-                    { title: 'Soumission citoyenne', desc: 'Transmission de mesures OpenRadiation vers le serveur central' },
-                  ].map((f, idx) => (
+                <div className="space-y-2 text-xs">
+                  {onlineOnlyFeatures.map((f, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-0.5"
+                      className="p-2.5 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] space-y-0.5"
                     >
-                      <div className="font-semibold text-slate-300 flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                        <span>{f.title}</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-sans">{f.desc}</div>
+                      <div className="font-semibold text-[var(--rf-app-text)]">{f.title}</div>
+                      <div className="text-[11px] text-[var(--rf-app-muted)]">{f.desc}</div>
                     </div>
                   ))}
                 </div>
 
-                {/* Pedagogical disclaimer on offline safety */}
-                <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-2.5 text-[11px] text-slate-300 flex items-start gap-2">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="rounded-xl border border-[var(--rf-status-warn-border)] bg-[var(--rf-status-warn-bg)] p-3 text-xs text-[var(--rf-status-warn-text)] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span className="leading-relaxed">
-                    <strong>Continuité de service :</strong> Même sans réseau, la consultation des stations reste opérationnelle sur le cache certifié. Dès reconnexion, la synchronisation s'effectue automatiquement.
+                    En mode hors connexion, seules les données déjà mémorisées peuvent être consultées ; elles peuvent donc être datées.
                   </span>
                 </div>
               </div>
@@ -562,51 +564,48 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
           </div>
         )}
 
-        {/* Action Button Section (User Requested: "Actualiser lorsque la connexion revient") */}
-        <div className="border-t border-slate-800/80 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs font-mono text-slate-400 flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
-            <span>Veille active : reconnexion automatique dès rétablissement du réseau.</span>
-          </div>
+        {/* Action Button Section */}
+        <div className="border-t border-[var(--rf-app-border)] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-[var(--rf-app-muted)]">
+            {isOnline
+              ? 'Connexion disponible : vous pouvez lancer une synchronisation manuelle.'
+              : 'Hors connexion : l’application rafraîchira ses données au retour du réseau.'}
+          </p>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={handleTestConnection}
-              disabled={isPinging || isRefreshing}
-              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition shadow-lg ${
-                isOnline
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-              }`}
-            >
-              <RefreshCw className={`w-4 h-4 ${isPinging || isRefreshing ? 'animate-spin' : ''}`} />
-              <span>
-                {isPinging || isRefreshing
-                  ? 'Actualisation en cours...'
-                  : 'Actualiser lorsque la connexion revient'}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleTestConnection}
+            disabled={isPinging || isRefreshing}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${isPinging || isRefreshing ? 'animate-spin' : ''}`} />
+            <span>
+              {isPinging || isRefreshing
+                ? 'Actualisation en cours...'
+                : 'Actualiser lorsque la connexion revient'}
+            </span>
+          </button>
         </div>
 
-        {/* Feedback banner if tested */}
+        {/* Feedback banner */}
         {pingSuccess !== null && (
           <div
-            className={`p-3 rounded-xl border text-xs font-mono flex items-center gap-2 ${
-              pingSuccess
-                ? 'bg-emerald-950/60 border-emerald-600 text-emerald-300'
-                : 'bg-amber-950/60 border-amber-600 text-amber-300'
-            }`}
+            className="p-3 rounded-xl border text-xs flex items-center gap-2"
+            style={{
+              backgroundColor: pingSuccess ? 'var(--rf-status-ok-bg)' : 'var(--rf-status-warn-bg)',
+              borderColor: pingSuccess ? 'var(--rf-status-ok-border)' : 'var(--rf-status-warn-border)',
+              color: pingSuccess ? 'var(--rf-status-ok-text)' : 'var(--rf-status-warn-text)',
+            }}
           >
             {pingSuccess ? (
               <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Connexion établie avec succès ! Les données fraîches sont synchronisées.</span>
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Connexion établie : synchronisation relancée.</span>
               </>
             ) : (
               <>
-                <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Le réseau reste actuellement inaccessible. La surveillance se poursuit sur le cache certifié.</span>
+                <WifiOff className="w-4 h-4 shrink-0" />
+                <span>Réseau toujours inaccessible : consultation maintenue sur le cache local.</span>
               </>
             )}
           </div>

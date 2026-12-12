@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import type { Station, AuditTimestamps } from './types/radiation';
+import type { Station, AuditTimestamps, NetworkHealthSummary, OfficialAlert } from './types/radiation';
 import { ApiService, type ServerErrorInfo } from './services/api';
 import { safeFormatDateTime } from './utils/dateUtils';
 import { useGeolocation } from './hooks/useGeolocation';
@@ -18,6 +18,7 @@ import { HamburgerMenu } from './components/HamburgerMenu';
 import { SystemSettingsModal } from './components/SystemSettingsModal';
 import { LegalDisclaimerModal } from './components/LegalDisclaimerModal';
 import { ContextualTour } from './components/ContextualTour';
+import { FlaskConical, AlertTriangle, Info } from 'lucide-react';
 
 // Pages
 import { HomePage } from './pages/HomePage';
@@ -39,22 +40,42 @@ export default function App() {
   useEffect(() => {
     document.title = 'Radiation France — Application de surveillance radiologique';
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    description?.setAttribute('content', 'Accédez aux modules de l’application Radiation France. La disponibilité et la fraîcheur des données dépendent des sources.');
-    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    description?.setAttribute(
+      'content',
+      'Accédez aux modules de l’application Radiation France. La disponibilité et la fraîcheur des données dépendent des sources.'
+    );
+    document
+      .querySelector<HTMLLinkElement>('link[rel="canonical"]')
       ?.setAttribute('href', `${window.location.origin}/app`);
-    document.querySelector<HTMLMetaElement>('meta[property="og:url"]')
+    document
+      .querySelector<HTMLMetaElement>('meta[property="og:url"]')
       ?.setAttribute('content', `${window.location.origin}/app`);
   }, []);
 
   const [currentTab, setCurrentTab] = useState<NavTab>(() => {
     const requestedTab = new URLSearchParams(window.location.search).get('tab');
-    const validTabs: NavTab[] = ['home', 'map', 'stations', 'compare', 'timeline', 'health', 'types', 'alerts', 'sources', 'info'];
+    const validTabs: NavTab[] = [
+      'home',
+      'map',
+      'stations',
+      'compare',
+      'timeline',
+      'health',
+      'types',
+      'alerts',
+      'sources',
+      'info',
+    ];
     return validTabs.find(tab => tab === requestedTab) ?? 'home';
   });
+
   const [selectedStationId, setSelectedStationId] = useState<number | null>(null);
   const [compareStationIds, setCompareStationIds] = useState<number[]>([1, 7, 8, 11]);
   const [activeMapZone, setActiveMapZone] = useState<GeoZone | null>(null);
   const [stations, setStations] = useState<Station[]>([]);
+  const [networkHealthSummary, setNetworkHealthSummary] = useState<NetworkHealthSummary | null>(null);
+  const [activeAlertCount, setActiveAlertCount] = useState<number>(0);
+  const [activeAlerts, setActiveAlerts] = useState<OfficialAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
@@ -64,10 +85,6 @@ export default function App() {
   const [serverError, setServerError] = useState<ServerErrorInfo | null>(null);
   const [isCacheEmpty, setIsCacheEmpty] = useState<boolean>(false);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
-
-  useEffect(() => {
-    console.log('[RadioFrance:App] 🌟 Composant App monté avec succès dans le DOM.');
-  }, []);
 
   // Favorites Hook (IndexedDB persistence + Fast Startup Refresh)
   const {
@@ -96,49 +113,62 @@ export default function App() {
     }
   });
 
-  // Geolocation
   const { latitude, longitude, loading: isLocating, requestPosition } = useGeolocation();
 
-  // Load stations
-  const loadStations = useCallback(async (userLat?: number | null, userLon?: number | null, demoOverride?: boolean) => {
-    try {
-      const activeDemo = demoOverride !== undefined ? demoOverride : isDemoMode;
-      console.log(`[RadioFrance:App] 📡 Récupération des stations (${userLat ? 'avec GPS' : 'national'}, mode: ${activeDemo ? 'DÉMO' : 'RÉEL'})...`);
-      const params: any = { demo: activeDemo };
-      if (userLat != null && userLon != null) {
-        params.lat = userLat;
-        params.lon = userLon;
-      }
-      const res = await ApiService.getStations(params);
-      console.log(`[RadioFrance:App] ✅ ${res.data?.length ?? 0} balises chargées. Mode cache: ${res.isCached ? 'OUI (Dexie)' : 'NON (Flux direct)'}`);
-      setStations(res.data);
-      setLastUpdated(res.timestamp);
-      setIsCached(res.isCached);
-      if (res.timestamps) {
-        setAuditTimestamps(res.timestamps);
-      }
-      if (res.serverError) {
-        setServerError(res.serverError);
-      } else {
-        setServerError(null);
-      }
-      setIsCacheEmpty(Boolean(res.isCacheEmpty));
-      setInitError(null);
-    } catch (err: any) {
-      console.error('[RadioFrance:App] ⚠️ Exception lors de la récupération des stations:', err);
-      setInitError(err?.message || 'Impossible de joindre le flux de surveillance radiologique.');
-    } finally {
-      setLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [isDemoMode]);
+  const loadStations = useCallback(
+    async (userLat?: number | null, userLon?: number | null, demoOverride?: boolean) => {
+      try {
+        const activeDemo = demoOverride !== undefined ? demoOverride : isDemoMode;
+        const params: Record<string, unknown> = { demo: activeDemo, limit: 2000 };
+        if (userLat != null && userLon != null) {
+          params.lat = userLat;
+          params.lon = userLon;
+        }
+        const [res, healthRes, alertsRes] = await Promise.all([
+          ApiService.getStations(params),
+          ApiService.getNetworkHealthSummary(),
+          ApiService.getAlerts({ status: 'ACTIVE' }).catch(() => null),
+        ]);
 
-  // Initial load
+        setStations(res.data);
+        setLastUpdated(res.timestamp);
+        setIsCached(res.isCached);
+        if (healthRes) {
+          setNetworkHealthSummary(healthRes);
+        }
+        if (alertsRes?.data) {
+          const officialActive = alertsRes.data.filter(a => a.status === 'ACTIVE');
+          setActiveAlerts(officialActive);
+          setActiveAlertCount(officialActive.length);
+        }
+        if (res.timestamps) {
+          setAuditTimestamps(res.timestamps);
+        }
+        if (res.serverError) {
+          setServerError(res.serverError);
+        } else {
+          setServerError(null);
+        }
+        setIsCacheEmpty(Boolean(res.isCacheEmpty));
+        setInitError(null);
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Impossible de joindre le flux de surveillance radiologique.';
+        setInitError(message);
+      } finally {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [isDemoMode]
+  );
+
   useEffect(() => {
     loadStations();
   }, [loadStations]);
 
-  // When GPS updates, reload stations with distance
   useEffect(() => {
     if (latitude != null && longitude != null) {
       loadStations(latitude, longitude);
@@ -157,7 +187,6 @@ export default function App() {
     await loadStations(latitude, longitude, next);
   };
 
-  // Find nearest station if user coordinates are known
   const nearestStation = useMemo(() => {
     if (stations.length === 0) return null;
     if (latitude != null && longitude != null) {
@@ -166,7 +195,6 @@ export default function App() {
       );
       return sorted[0];
     }
-    // Default highlight first benchmark station (Paris or Limoges)
     return stations[0];
   }, [stations, latitude, longitude]);
 
@@ -211,8 +239,7 @@ export default function App() {
   }, [latitude, longitude]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans antialiased">
-      {/* Top Header */}
+    <div className="min-h-screen bg-[var(--rf-app-bg)] text-[var(--rf-app-text)] flex flex-col font-sans antialiased">
       <Header
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenAdminSync={() => setIsAdminSyncOpen(true)}
@@ -227,85 +254,129 @@ export default function App() {
         onToggleDemoMode={handleToggleDemoMode}
       />
 
-      {/* Main Tab Navigation */}
       <Navigation
         currentTab={currentTab}
         onTabChange={handleTabChange}
+        alertCount={activeAlertCount}
       />
 
-      {/* Main Content Area */}
-      <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 pt-4">
-        {/* Explicit Demo Mode Banner */}
+      <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 pt-5 pb-24 md:pb-12">
+        {/* Demo Mode Banner */}
         {isDemoMode && (
-          <div className="mb-4 rounded-2xl border border-purple-500/50 bg-purple-950/40 p-4 text-xs font-mono text-purple-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl backdrop-blur-xs">
+          <div
+            style={{
+              backgroundColor: 'var(--rf-status-demo-bg)',
+              borderColor: 'var(--rf-status-demo-border)',
+              color: 'var(--rf-status-demo-text)',
+            }}
+            className="mb-5 rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
             <div className="flex items-start gap-2.5">
-              <span className="text-lg">🧪</span>
+              <FlaskConical className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <div className="font-bold text-purple-300 uppercase tracking-wide text-[11px]">
-                  Mode Démonstration Actif (Données d'étalonnage pour tests)
+                <div className="font-bold text-sm">
+                  Mode démonstration actif (données d’essai)
                 </div>
-                <p className="text-slate-300 text-[11px] leading-relaxed">
-                  Toutes les balises sont des fixtures d'essai clairement identifiées <strong>DEMO</strong>. Aucune valeur simulée n'est présentée comme une télémesure officielle ASNR/Téléray en direct.
+                <p className="opacity-90 leading-relaxed">
+                  Toutes les stations affichées sont identifiées <strong>Démo</strong>. Aucune valeur simulée n’est présentée comme une mesure réelle officielle.
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={handleToggleDemoMode}
-              className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/60 text-purple-200 hover:text-white font-bold transition text-[11px]"
+              className="self-start sm:self-auto shrink-0 px-3.5 py-2 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-semibold hover:bg-[var(--rf-app-surface-2)] transition text-xs cursor-pointer"
             >
-              Revenir au mode Données Réelles
+              Revenir aux données réelles
             </button>
           </div>
         )}
 
-        {/* Explicit Server Error / Degradation Banner (Requirement: Ne pas remplacer une erreur serveur par du cache sans avertissement explicite) */}
+        {/* Explicit Server Error / Degradation Banner */}
         {serverError && (
-          <div className="mb-4 rounded-2xl border border-amber-500/60 bg-amber-950/40 p-4 text-xs font-mono text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl backdrop-blur-xs">
+          <div
+            style={{
+              backgroundColor: 'var(--rf-status-warn-bg)',
+              borderColor: 'var(--rf-status-warn-border)',
+              color: 'var(--rf-status-warn-text)',
+            }}
+            className="mb-5 rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
             <div className="flex items-start gap-2.5">
-              <span className="text-lg">⚠️</span>
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <div className="font-bold text-amber-300 uppercase tracking-wide text-[11px]">
-                  Avertissement d'incident serveur (HTTP {serverError.status} {serverError.statusText})
+                <div className="font-bold text-sm">
+                  Incident serveur temporaire (HTTP {serverError.status})
                 </div>
-                <p className="text-slate-200 text-[11px] leading-relaxed">
-                  Le serveur central a rencontré une anomalie sur <code>{serverError.endpoint}</code>. En application des règles de sûreté, aucune fausse donnée n'a été injectée : l'application affiche votre cache local archivé à <strong>{auditTimestamps?.cache_timestamp ? safeFormatDateTime(auditTimestamps.cache_timestamp) : 'précédemment'}</strong> (date réelle de la mesure : <strong>{auditTimestamps?.data_timestamp ? safeFormatDateTime(auditTimestamps.data_timestamp) : 'Inconnue'}</strong>).
+                <p className="opacity-90 leading-relaxed">
+                  Le serveur n’a pas pu répondre sur <code className="font-mono">{serverError.endpoint}</code>. Par transparence, aucune fausse donnée n’a été générée : vous consultez le cache local enregistré à{' '}
+                  <strong>
+                    {auditTimestamps?.cache_timestamp
+                      ? safeFormatDateTime(auditTimestamps.cache_timestamp)
+                      : 'précédemment'}
+                  </strong>{' '}
+                  (horodatage de mesure :{' '}
+                  <strong>
+                    {auditTimestamps?.data_timestamp
+                      ? safeFormatDateTime(auditTimestamps.data_timestamp)
+                      : 'inconnu'}
+                  </strong>
+                  ).
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => handleRefresh()}
-              className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 hover:text-white font-bold transition text-[11px]"
+              className="self-start sm:self-auto shrink-0 px-3.5 py-2 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-semibold transition text-xs cursor-pointer"
             >
               Réessayer
             </button>
           </div>
         )}
 
-        {/* Empty Cache Notice when offline or in error */}
+        {/* Empty Cache Notice */}
         {isCacheEmpty && (serverError || initError) && (
-          <div className="mb-4 rounded-2xl border border-sky-500/40 bg-sky-950/30 p-4 text-xs font-mono text-sky-200 flex items-start gap-2.5 shadow-lg">
-            <span className="text-lg">ℹ️</span>
+          <div
+            style={{
+              backgroundColor: 'var(--rf-status-info-bg)',
+              borderColor: 'var(--rf-status-info-border)',
+              color: 'var(--rf-status-info-text)',
+            }}
+            className="mb-5 rounded-2xl border p-4 text-xs flex items-start gap-2.5"
+          >
+            <Info className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-sky-300">Cache local vide : </span>
-              <span>Aucune mesure n'a encore été mise en cache sur cet appareil. Une première synchronisation avec le réseau est nécessaire pour peupler la base locale IndexedDB.</span>
+              <strong>Cache local vide : </strong>
+              <span>
+                Aucune mesure n’est encore enregistrée sur cet appareil. Une première synchronisation en ligne est nécessaire.
+              </span>
             </div>
           </div>
         )}
 
         {initError && !serverError && (
-          <div className="mb-4 rounded-2xl border border-red-500/40 bg-red-950/40 p-4 text-xs font-mono text-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-2">
-              <span className="text-base">⚠️</span>
+          <div
+            style={{
+              backgroundColor: 'var(--rf-status-alert-bg)',
+              borderColor: 'var(--rf-status-alert-border)',
+              color: 'var(--rf-status-alert-text)',
+            }}
+            className="mb-5 rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold text-red-300">Information système : </span>
+                <strong>Connexion indisponible : </strong>
                 <span>{initError}</span>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => handleRefresh()}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-200 hover:text-white font-bold transition text-[11px]"
+              className="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-semibold transition text-xs cursor-pointer"
             >
-              Réessayer la synchronisation
+              Réessayer
             </button>
           </div>
         )}
@@ -340,6 +411,9 @@ export default function App() {
                 fastRefreshDuration={fastRefreshDuration}
                 lastFavoritesRefresh={lastFavoritesRefresh}
                 onOpenOfflineCenter={() => setIsOfflineCenterOpen(true)}
+                networkHealthSummary={networkHealthSummary}
+                activeAlerts={activeAlerts}
+                isLoading={loading}
               />
             )}
 
@@ -401,14 +475,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Offline Status Badge */}
       <OfflineIndicator
         lastSyncTimestamp={lastUpdated}
         timestamps={auditTimestamps}
         onOpenCenter={() => setIsOfflineCenterOpen(true)}
       />
 
-      {/* Dedicated Offline Information Center Modal */}
       <OfflineCenterModal
         isOpen={isOfflineCenterOpen}
         onClose={() => setIsOfflineCenterOpen(false)}
@@ -416,13 +488,12 @@ export default function App() {
         auditTimestamps={auditTimestamps}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
-        onNavigateToTab={(tab) => {
+        onNavigateToTab={tab => {
           handleTabChange(tab as NavTab);
           setIsOfflineCenterOpen(false);
         }}
       />
 
-      {/* Search Modal */}
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
@@ -431,14 +502,12 @@ export default function App() {
         onMeasureZone={handleMeasureZone}
       />
 
-      {/* Admin Manual Sync Modal */}
       <SyncAdminModal
         isOpen={isAdminSyncOpen}
         onClose={() => setIsAdminSyncOpen(false)}
         onSyncComplete={handleRefresh}
       />
 
-      {/* Categorized Hamburger Navigation Menu */}
       <HamburgerMenu
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
@@ -448,26 +517,27 @@ export default function App() {
         onOpenDisclaimer={() => setIsDisclaimerOpen(true)}
         onOpenTour={() => setIsTourOpen(true)}
         onOpenOfflineCenter={() => setIsOfflineCenterOpen(true)}
+        alertCount={activeAlertCount}
+        knownStationsCount={networkHealthSummary?.total_registered_stations ?? stations.length}
+        sourcesOnlineCount={networkHealthSummary?.active_sources_count}
+        totalSourcesCount={networkHealthSummary?.unavailable_sources_count !== undefined ? 6 : undefined}
       />
 
-      {/* System Settings & Update Management Modal */}
       <SystemSettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         onOpenDisclaimer={() => setIsDisclaimerOpen(true)}
       />
 
-      {/* Legal Mentions & Disclaimer Modal */}
       <LegalDisclaimerModal
         isOpen={isDisclaimerOpen}
         onClose={() => setIsDisclaimerOpen(false)}
       />
 
-      {/* Contextual Tour & Onboarding */}
       <ContextualTour
         isOpen={isTourOpen}
         onClose={() => setIsTourOpen(false)}
-        onNavigateToTab={(tab) => handleTabChange(tab as NavTab)}
+        onNavigateToTab={tab => handleTabChange(tab as NavTab)}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" style="background-color: #020617; color: #f8fafc;">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,13 +18,47 @@
     <meta name="twitter:description" content="Explorez les réseaux de surveillance radiologique et les limites des données disponibles." />
     <meta name="twitter:image" content="https://radiation-france-surveillance-radiologique.ai.studio/og-radiation-france.jpg" />
     <link rel="canonical" href="https://radiation-france-surveillance-radiologique.ai.studio/" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#F5F8FA" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="RadiationFR" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Radiation France" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var isLanding = window.location.pathname === '/';
+          var root = document.documentElement;
+          if (isLanding) {
+            root.classList.remove('dark');
+            root.classList.add('light');
+            root.setAttribute('data-theme', 'light');
+            root.style.colorScheme = 'light';
+            return;
+          }
+          var stored = localStorage.getItem('radiation_france_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = stored === 'light' || stored === 'dark' ? stored : (prefersDark ? 'dark' : 'light');
+          root.classList.toggle('dark', resolved === 'dark');
+          root.classList.toggle('light', resolved === 'light');
+          root.setAttribute('data-theme', resolved);
+          root.style.colorScheme = resolved;
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) {
+            metaTheme.setAttribute('content', resolved === 'dark' ? '#101B29' : '#F5F8FA');
+          }
+        } catch (e) {
+          // ignore
+        }
+      })();
+    </script>
     <script type="module">
       // Automatically unregister stale or broken Service Workers in preview to prevent white screens caused by outdated asset hashes
       if (import.meta.env.DEV && 'serviceWorker' in navigator) {
@@ -34,19 +68,15 @@
       }
     </script>
   </head>
-  <body style="background-color: #020617; color: #f8fafc; margin: 0; min-height: 100vh;" class="bg-slate-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <body class="rf-app-body antialiased selection:bg-[#287CA5]/20">
     <div id="root">
-      <!-- Fallback loader to prevent white screen while bundle loads -->
-      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: monospace; color: #94a3b8; background-color: #020617; padding: 20px; text-align: center;">
-        <div style="width: 44px; height: 44px; border: 3px solid rgba(245, 158, 11, 0.2); border-top-color: #f59e0b; border-radius: 50%; animation: rfSpin 1s linear infinite; margin-bottom: 20px;"></div>
-        <div style="font-size: 16px; font-weight: bold; color: #f8fafc; letter-spacing: 0.08em;">RADIATION FRANCE</div>
-        <div style="font-size: 11px; color: #64748b; margin-top: 6px;">Initialisation de la surveillance radiologique...</div>
+      <!-- Fallback loader aligned with active light/dark theme tokens -->
+      <div class="rf-boot-loader">
+        <div class="rf-boot-spinner"></div>
+        <div class="rf-boot-title">Radiation France</div>
+        <div class="rf-boot-subtitle">Chargement de l’observatoire radiologique...</div>
       </div>
-      <style>
-        @keyframes rfSpin { to { transform: rotate(360deg); } }
-      </style>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

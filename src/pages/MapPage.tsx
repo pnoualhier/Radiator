@@ -4,12 +4,31 @@ import { RadiationMap } from '../components/RadiationMap';
 import { MultiEnvironmentTree } from '../components/MultiEnvironmentTree';
 import { ObservationModeSelector } from '../components/ObservationModeSelector';
 import { QualityBadge } from '../components/QualityBadge';
+import { DataNatureBadge } from '../components/DataNatureBadge';
 import { OperaAirPanel } from '../components/OperaAirPanel';
 import { HydrotelerayPanel } from '../components/HydrotelerayPanel';
 import { HelpTooltip } from '../components/HelpTooltip';
-import { Radio, MapPin, Calendar, ExternalLink, ShieldCheck, Users, Layers, Wind, Droplets, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import {
+  Card,
+  PageHeader,
+  ScientificDisclosure,
+  StatusPill,
+} from '../components/ui/primitives';
+import { evaluateMeasurementQuality } from '../utils/quality';
+import {
+  Radio,
+  MapPin,
+  Calendar,
+  ExternalLink,
+  ShieldCheck,
+  Users,
+  Map as MapIcon,
+  Wind,
+  Droplets,
+  Globe,
+} from 'lucide-react';
 import type { GeoZone } from '../utils/geoSearch';
-import { safeFormatDateTime } from '../utils/dateUtils';
+import { safeFormatDateTime, safeFormatNumber } from '../utils/dateUtils';
 
 interface MapPageProps {
   stations: Station[];
@@ -35,16 +54,15 @@ export const MapPage: React.FC<MapPageProps> = ({
   const [observationMode, setObservationMode] = useState<ObservationMode>('ALL');
   const [selectedNuclide, setSelectedNuclide] = useState<string>('ALL');
   const [aerosolUnit, setAerosolUnit] = useState<'ubqm3' | 'bqm3'>('ubqm3');
-  const [showArchitectureTree, setShowArchitectureTree] = useState<boolean>(() => {
-    return typeof window !== 'undefined' ? window.innerWidth >= 1024 : false;
-  });
 
   const selectedStation = stations.find(s => s.id === selectedStationId);
 
-  // Counts by environment
   const counts = useMemo(() => {
     const ambient = stations.filter(
-      s => s.measurement_type === 'AMBIENT_GAMMA_DOSE_RATE' || s.source_code === 'TELERAY' || s.source_code === 'EURDEP'
+      s =>
+        s.measurement_type === 'AMBIENT_GAMMA_DOSE_RATE' ||
+        s.source_code === 'TELERAY' ||
+        s.source_code === 'EURDEP'
     ).length;
     const aerosols = stations.filter(
       s => s.measurement_type === 'ATMOSPHERIC_AEROSOLS' || s.source_code === 'OPERA_AIR'
@@ -64,41 +82,53 @@ export const MapPage: React.FC<MapPageProps> = ({
     };
   }, [stations]);
 
+  const activeZoneHasLive = activeZone
+    ? activeZone.stations.some(
+        st =>
+          st.latest_measurement &&
+          st.latest_measurement.data_nature !== 'DEMO' &&
+          st.latest_measurement.data_nature !== 'UNAVAILABLE' &&
+          !st.is_simulated
+      )
+    : false;
+
+  const selectedNature = selectedStation
+    ? selectedStation.latest_measurement?.is_simulated || selectedStation.is_simulated
+      ? 'DEMO'
+      : selectedStation.latest_measurement?.data_nature || selectedStation.data_nature || 'LIVE'
+    : undefined;
+  const selectedQuality = selectedStation
+    ? evaluateMeasurementQuality(
+        selectedStation.latest_measurement?.measured_at,
+        selectedStation.latest_measurement?.quality_status,
+        selectedStation.source_code,
+        selectedStation.measurement_type,
+        selectedNature
+      )
+    : null;
+
   return (
-    <div className="space-y-5 pb-20 md:pb-8">
-      {/* ☢️ Interactive Multi-Environment Architecture Tree Banner */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-400">
-            <Layers className="w-4 h-4" />
-            <span>CARTE MULTI-ENVIRONNEMENT : AIR • EAU • SOL / PARTICIPATIF</span>
-            <HelpTooltip
-              title="Cartographie des réseaux de mesure"
-              position="bottom"
-              align="start"
-              content="Visualisation cartographique des sondes réparties sur le territoire français. Les balises changent de couleur selon leur niveau d'activité (bleu < 75 nSv/h, vert, ambre, rouge > 170 nSv/h). Utilisez les calques pour activer la nappe d'interpolation ou la géolocalisation."
+    <div className="space-y-5 pb-8">
+      <PageHeader
+        eyebrow="Cartographie des réseaux"
+        icon={<MapIcon className="w-4 h-4" />}
+        title="Carte des stations et capteurs"
+        subtitle="Visualisez la répartition territoriale des stations officielles (Téléray, OPERA-Air, HydroTéléray, EURDEP) et participatives (OpenRadiation, Safecast). Cliquez sur une balise pour consulter la valeur et sa fraîcheur."
+        meta={
+          <>
+            <StatusPill
+              tone="info"
+              label={`${counts.all} stations au répertoire`}
+              className="tabular-data"
             />
-          </div>
+            <span className="text-xs text-[var(--rf-app-muted)]">
+              Repères gamma : &lt; 75 (bas), 75–130 (habituel), &gt; 130 nSv/h (granite/altitude ou pic météo)
+            </span>
+          </>
+        }
+      />
 
-          <button
-            onClick={() => setShowArchitectureTree(!showArchitectureTree)}
-            className="flex items-center gap-1 text-[11px] font-mono text-slate-400 hover:text-white bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg transition"
-          >
-            <span>{showArchitectureTree ? 'Masquer l\'arbre' : 'Afficher l\'arbre multi-environnement'}</span>
-            {showArchitectureTree ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-
-        {showArchitectureTree && (
-          <MultiEnvironmentTree
-            selectedMode={observationMode}
-            onSelectMode={setObservationMode}
-            counts={counts}
-          />
-        )}
-      </div>
-
-      {/* Observation Mode Selector (Compact & Direct) */}
+      {/* Observation Mode Selector */}
       <ObservationModeSelector
         selectedMode={observationMode}
         onSelectMode={setObservationMode}
@@ -109,38 +139,59 @@ export const MapPage: React.FC<MapPageProps> = ({
         counts={counts}
       />
 
+      {/* Level 2 Collapsible Multi-Environment Architecture */}
+      <ScientificDisclosure
+        title="Vue architecturale par milieu (Air / Eau / Sol / Citoyen)"
+        subtitle="Filtrage rapide des réseaux spécialisés par compartiment environnemental"
+        defaultOpen={false}
+      >
+        <MultiEnvironmentTree
+          selectedMode={observationMode}
+          onSelectMode={setObservationMode}
+          counts={counts}
+        />
+      </ScientificDisclosure>
+
       {/* Active Geographic Zone Banner */}
       {activeZone && (
-        <div className="rounded-2xl border border-amber-600/70 bg-gradient-to-r from-amber-950/80 via-slate-900/95 to-slate-950 p-4 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
+        <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#287CA5]">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-[var(--rf-status-info-bg)] text-[var(--rf-status-info-text)] border border-[var(--rf-status-info-border)] shrink-0">
               <MapPin className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-sm">Zone active : {activeZone.name}</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
-                  {activeZone.stationsCount} balise{activeZone.stationsCount > 1 ? 's' : ''}
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-[var(--rf-app-text)] text-sm">
+                  Zone ciblée : {activeZone.name}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-1.5 py-0.5 rounded">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Mesures en direct
+                <span className="px-2 py-0.5 rounded-md text-xs bg-[var(--rf-app-surface-2)] text-[var(--rf-app-text-secondary)] border border-[var(--rf-app-border)] font-semibold tabular-data">
+                  {activeZone.stationsCount} station{activeZone.stationsCount > 1 ? 's' : ''}
                 </span>
+                <StatusPill
+                  tone={activeZoneHasLive ? 'ok' : 'neutral'}
+                  label={activeZoneHasLive ? 'Données disponibles' : 'Données partielles ou cache'}
+                  className="text-[11px] py-0.5 px-2"
+                />
                 <HelpTooltip
-                  title="Focalisation géographique territoriale"
+                  title="Synthèse géographique"
                   position="bottom"
                   align="start"
-                  content="Regroupe l'ensemble des balises de surveillance implantées dans ce bassin ou département. Calcule en direct le débit moyen et la fourchette d'exposition selon la géologie locale sous-jacente."
+                  content="Regroupe les stations de cette zone et résume la plage des valeurs enregistrées selon le contexte géologique."
                 />
               </div>
-              <div className="text-slate-300 text-[11px] mt-0.5">
+              <div className="text-xs text-[var(--rf-app-text-secondary)]">
                 {activeZone.averageDoseRate !== undefined ? (
-                  <span>Moyenne mesurée : <strong className="text-amber-300">{activeZone.averageDoseRate} nSv/h</strong> • Plage : {activeZone.minDoseRate} à {activeZone.maxDoseRate} nSv/h</span>
+                  <span className="tabular-data">
+                    Moyenne observée : <strong>{activeZone.averageDoseRate} nSv/h</strong> • Plage :{' '}
+                    {activeZone.minDoseRate} à {activeZone.maxDoseRate} nSv/h
+                  </span>
                 ) : (
                   <span>{activeZone.subtitle}</span>
                 )}
                 {activeZone.geologicalContext && (
-                  <span className="text-slate-400 block mt-0.5 font-sans italic">{activeZone.geologicalContext}</span>
+                  <span className="text-[var(--rf-app-muted)] block mt-0.5 italic">
+                    {activeZone.geologicalContext}
+                  </span>
                 )}
               </div>
             </div>
@@ -148,17 +199,18 @@ export const MapPage: React.FC<MapPageProps> = ({
 
           {onClearActiveZone && (
             <button
+              type="button"
               onClick={onClearActiveZone}
-              className="self-end sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-semibold transition"
+              className="self-end sm:self-auto px-3.5 py-2 rounded-xl bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface)] text-[var(--rf-app-text)] border border-[var(--rf-app-border)] text-xs font-semibold transition cursor-pointer"
             >
-              Fermer la zone
+              Effacer la zone
             </button>
           )}
-        </div>
+        </Card>
       )}
 
       {/* Map Container */}
-      <div className="h-[62vh] md:h-[70vh] w-full relative rounded-3xl overflow-hidden border border-slate-800 shadow-2xl">
+      <div className="h-[68vh] md:h-[76vh] min-h-[540px] w-full relative rounded-2xl overflow-hidden border border-[var(--rf-app-border)] shadow-sm">
         <RadiationMap
           stations={stations}
           selectedStationId={selectedStationId}
@@ -167,7 +219,7 @@ export const MapPage: React.FC<MapPageProps> = ({
           onLocateMe={onLocateMe}
           isLocating={isLocating}
           observationMode={observationMode}
-          onObservationModeChange={(mode) => setObservationMode(mode as ObservationMode)}
+          onObservationModeChange={mode => setObservationMode(mode as ObservationMode)}
           radionuclideFilter={selectedNuclide}
           onRadionuclideFilterChange={setSelectedNuclide}
           aerosolUnit={aerosolUnit}
@@ -177,107 +229,104 @@ export const MapPage: React.FC<MapPageProps> = ({
         />
       </div>
 
-      {/* Selected Station Bottom Card if any */}
+      {/* Selected Station Bottom Card */}
       {selectedStation && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl backdrop-blur-md">
+        <Card>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-bold text-white font-mono">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-lg font-bold text-[var(--rf-app-text)]">
                   {selectedStation.name}
                 </span>
                 {selectedStation.source_code === 'OPERA_AIR' ? (
-                  <span className="flex items-center gap-1 rounded bg-teal-950/80 border border-teal-700 text-teal-300 px-2 py-0.5 text-xs font-semibold">
-                    💨 OPERA-Air
-                  </span>
+                  <StatusPill tone="info" icon={<Wind className="w-3.5 h-3.5" />} label="OPERA-Air" />
                 ) : selectedStation.source_code === 'HYDROTELERAY' ? (
-                  <span className="flex items-center gap-1 rounded bg-cyan-950/80 border border-cyan-700 text-cyan-300 px-2 py-0.5 text-xs font-semibold">
-                    💧 HydroTéléray
-                  </span>
+                  <StatusPill tone="info" icon={<Droplets className="w-3.5 h-3.5" />} label="HydroTéléray" />
                 ) : selectedStation.source_code === 'TELERAY' ? (
-                  <span className="flex items-center gap-1 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-400 px-2 py-0.5 text-xs font-semibold">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Téléray
-                  </span>
+                  <StatusPill tone="ok" icon={<ShieldCheck className="w-3.5 h-3.5" />} label="Téléray" />
                 ) : selectedStation.source_code === 'OPENRADIATION' ? (
-                  <span className="flex items-center gap-1 rounded bg-purple-950/80 border border-purple-800 text-purple-400 px-2 py-0.5 text-xs font-semibold">
-                    <Users className="w-3.5 h-3.5" /> Participatif
-                  </span>
+                  <StatusPill tone="info" icon={<Users className="w-3.5 h-3.5" />} label="OpenRadiation" />
                 ) : (
-                  <span className="flex items-center gap-1 rounded bg-sky-950/80 border border-sky-800 text-sky-400 px-2 py-0.5 text-xs font-semibold">
-                    🌐 {selectedStation.source_name || selectedStation.source_code}
-                  </span>
+                  <StatusPill
+                    tone="neutral"
+                    icon={<Globe className="w-3.5 h-3.5" />}
+                    label={selectedStation.source_name || selectedStation.source_code || 'Réseau'}
+                  />
                 )}
-                <HelpTooltip
-                  title="Fiche résumé de la station sélectionnée"
-                  position="top"
-                  align="start"
-                  content="Présente la dernière valeur télémétrique reçue pour cette sonde, son appartenance à un réseau officiel ou participatif, son indice de qualité et permet d'accéder à l'historique complet sur 24h à 1 an."
-                />
+                {selectedQuality && (
+                  <DataNatureBadge
+                    dataNature={selectedNature}
+                    isSimulated={
+                      selectedStation.latest_measurement?.is_simulated ?? selectedStation.is_simulated
+                    }
+                    validationStatus={selectedStation.validation_status}
+                  />
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--rf-app-muted)]">
                 <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                  {selectedStation.commune || 'Localisation métropolitaine'}
+                  <MapPin className="w-3.5 h-3.5" />
+                  {selectedStation.commune || 'Localisation enregistrée'}
                   {selectedStation.department_code && ` (${selectedStation.department_code})`}
                 </span>
                 {selectedStation.radionuclide_focus && (
-                  <span className="text-amber-400/90 font-mono text-[11px]">
+                  <span className="font-medium text-[var(--rf-app-text-secondary)]">
                     Cible : {selectedStation.radionuclide_focus}
                   </span>
                 )}
-                {selectedStation.latest_measurement && (
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                {selectedStation.latest_measurement?.measured_at && (
+                  <span className="flex items-center gap-1 tabular-data">
+                    <Calendar className="w-3.5 h-3.5" />
                     {safeFormatDateTime(selectedStation.latest_measurement.measured_at)}
                   </span>
                 )}
-                <span>Source : {selectedStation.source_name || selectedStation.source_code || 'ASNR-IRSN'}</span>
+                <span>Source : {selectedStation.source_name || selectedStation.source_code || 'Non précisée'}</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center justify-between md:justify-end gap-4">
               {selectedStation.latest_measurement && (
-                <div className="flex flex-col items-end text-right">
-                  <div className="text-[10px] uppercase font-mono text-slate-500">
+                <div className="text-left md:text-right space-y-1">
+                  <div className="text-xs text-[var(--rf-app-muted)]">
                     {selectedStation.measurement_type === 'ATMOSPHERIC_AEROSOLS'
                       ? 'Concentration volumique'
                       : selectedStation.measurement_type === 'WATER_RADIOACTIVITY'
-                      ? "Activité volumique fluviale"
+                      ? 'Activité volumique fluviale'
                       : 'Dernière mesure'}
                   </div>
-                  <div className="font-mono text-2xl font-bold text-amber-400">
-                    {selectedStation.latest_measurement.value < 1
-                      ? selectedStation.latest_measurement.value.toFixed(2)
-                      : selectedStation.latest_measurement.value.toFixed(1)}{' '}
-                    <span className="text-xs font-normal text-slate-400">
+                  <div className="text-2xl font-bold tabular-data text-[var(--rf-app-text)]">
+                    {safeFormatNumber(
+                      selectedStation.latest_measurement.value,
+                      selectedStation.latest_measurement.value < 1 ? 2 : 1
+                    )}{' '}
+                    <span className="text-xs font-medium text-[var(--rf-app-muted)]">
                       {selectedStation.latest_measurement.unit || selectedStation.unit || 'nSv/h'}
                     </span>
                   </div>
-
-                  <div className="mt-1">
-                    <QualityBadge
-                      measuredAt={selectedStation.latest_measurement.measured_at}
-                      qualityStatus={selectedStation.latest_measurement.quality_status}
-                      sourceCode={selectedStation.source_code}
-                      measurementType={selectedStation.measurement_type}
-                      dataNature={selectedStation.latest_measurement.data_nature || selectedStation.data_nature}
-                      variant="full"
-                    />
-                  </div>
+                  <QualityBadge
+                    measuredAt={selectedStation.latest_measurement.measured_at}
+                    qualityStatus={selectedStation.latest_measurement.quality_status}
+                    sourceCode={selectedStation.source_code}
+                    measurementType={selectedStation.measurement_type}
+                    dataNature={selectedNature}
+                    variant="full"
+                    align="right"
+                  />
                 </div>
               )}
 
               <button
+                type="button"
                 onClick={() => onSelectStation?.(selectedStation.id)}
-                className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition shadow shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] px-4 py-2.5 text-xs font-semibold transition shrink-0 cursor-pointer"
               >
-                <span>Détails & Graphique</span>
+                <span>Détails et historique</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Vector-Specific Dedicated Panels */}
@@ -290,10 +339,7 @@ export const MapPage: React.FC<MapPageProps> = ({
       )}
 
       {observationMode === 'WATER_RADIOACTIVITY' && (
-        <HydrotelerayPanel
-          stations={stations}
-          onSelectStation={onSelectStation || (() => {})}
-        />
+        <HydrotelerayPanel stations={stations} onSelectStation={onSelectStation || (() => {})} />
       )}
     </div>
   );

@@ -4,7 +4,6 @@ import {
   TIMELINE_EVENTS_2026,
   TIMELINE_MONTHS,
   TIMELINE_YEARS,
-  type TimelineEvent,
 } from '../data/timelineEvents';
 import {
   History,
@@ -13,17 +12,12 @@ import {
   AlertTriangle,
   CloudRain,
   ShieldCheck,
-  TrendingUp,
-  FileText,
   MapPin,
   CheckCircle2,
-  Filter,
-  Info,
-  Layers,
-  ArrowRight,
-  ExternalLink,
+  FlaskConical,
   ChevronDown,
   ChevronUp,
+  Info,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -35,6 +29,15 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from 'recharts';
+import {
+  Card,
+  PageHeader,
+  SectionHeader,
+  StatusPill,
+  ScientificDisclosure,
+  StateNotice,
+} from '../components/ui/primitives';
+import { useChartTheme } from '../hooks/useChartTheme';
 
 interface TimelinePageProps {
   onSelectStationByName?: (stationName: string) => void;
@@ -45,8 +48,8 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
   const [selectedMonth, setSelectedMonth] = useState<number | 'ALL'>('ALL');
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'OFFICIAL' | 'ENVIRONMENTAL' | 'SPIKES'>('ALL');
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
+  const chartTheme = useChartTheme();
 
-  // Filter events according to year, month and category
   const filteredEvents = useMemo(() => {
     return TIMELINE_EVENTS_2026.filter(evt => {
       if (evt.year !== selectedYear) return false;
@@ -56,7 +59,10 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
         return evt.officialAlert.inesLevel !== 'AUCUN';
       }
       if (activeFilter === 'ENVIRONMENTAL') {
-        return evt.environmental.phenomenon === 'ORAGE_RADON_WASHOUT' || evt.environmental.phenomenon === 'POUSSIERE_SAHARIENNE';
+        return (
+          evt.environmental.phenomenon === 'ORAGE_RADON_WASHOUT' ||
+          evt.environmental.phenomenon === 'POUSSIERE_SAHARIENNE'
+        );
       }
       if (activeFilter === 'SPIKES') {
         return evt.teleray.deltaPercent > 20;
@@ -65,7 +71,6 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
     });
   }, [selectedYear, selectedMonth, activeFilter]);
 
-  // Recharts monthly trend baseline dataset
   const chartData = useMemo(() => {
     return [
       { month: 'Jan', avgDose: 98, peakDose: 218, eventCount: 1 },
@@ -82,167 +87,148 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
   }, []);
 
   return (
-    <div className="space-y-8 pb-20 md:pb-12 max-w-6xl mx-auto">
-      {/* Hero Header */}
-      <div className="rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 p-6 md:p-8 shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-xs font-mono font-semibold text-amber-400">
-              <History className="w-3.5 h-3.5" /> CHRONOLOGIE & ANALYSE HISTORIQUE
-            </div>
-            <h1 className="mt-3 text-2xl md:text-4xl font-extrabold tracking-tight text-white font-mono flex items-center gap-2.5">
-              <span>Timeline des Événements</span>
-              <HelpTooltip
-                title="Juxtaposition analytique historique"
-                position="bottom"
-                align="start"
-                content="Croise simultanément trois flux : 1) Les télémesures Téléray (pics et hausses locales), 2) Les alertes et avis officiels d'État (ASNR / IRSN, échelle INES), et 3) Les phénomènes météorologiques (lessivage du radon par la pluie, poussières sahariennes, tempêtes solaires). Permet de vérifier si une variation passée était liée à un phénomène naturel ou à un événement technique."
-              />
-            </h1>
-            <p className="mt-2 text-xs md:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Juxtaposition analytique permanente : <strong>Mesures Téléray</strong> + <strong>Alertes officielles (ASNR / IRSN)</strong> + <strong>Événements environnementaux</strong> pour une traçabilité historique transparente.
-            </p>
-          </div>
-
-          {/* Year Selector */}
-          <div className="flex items-center gap-2 self-start md:self-auto bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
+    <div className="space-y-6 pb-20 md:pb-12 max-w-6xl mx-auto">
+      <PageHeader
+        eyebrow="Chronologie pédagogique & corrélation"
+        icon={<History className="w-4 h-4" />}
+        title="Chronologie des événements marquants"
+        subtitle="Comprendre comment les variations mesurées par les capteurs (pluie, poussières sahariennes, exercices) se distinguent des événements nucléaires officiels classés sur l’échelle INES (International Nuclear and Radiological Event Scale)."
+        meta={
+          <>
+            <StatusPill
+              tone="demo"
+              icon={<FlaskConical className="w-3.5 h-3.5" />}
+              label="Référentiel pédagogique illustratif (hors flux alertes en direct)"
+            />
+            <HelpTooltip
+              title="Juxtaposition analytique historique"
+              position="bottom"
+              align="start"
+              content="Croise trois dimensions pédagogiques : 1) Variations de débit de dose gamma (Téléray), 2) Contexte officiel ASNR / IRSN (Autorité de Sûreté Nucléaire et de Radioprotection) et 3) Contexte météorologique (lessivage du radon par la pluie, poussières sahariennes). Pour les alertes officielles synchronisées en direct, consultez l'onglet Alertes."
+            />
+          </>
+        }
+        actions={
+          <div className="inline-flex items-center gap-1 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] p-1">
             {TIMELINE_YEARS.map(year => (
               <button
                 key={year}
+                type="button"
                 onClick={() => setSelectedYear(year)}
-                className={`px-4 py-2 rounded-xl text-xs font-mono font-bold transition ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold tabular-data transition cursor-pointer ${
                   selectedYear === year
-                    ? 'bg-amber-500 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824] shadow-xs'
+                    : 'text-[var(--rf-app-text-secondary)] hover:text-[var(--rf-app-text)]'
                 }`}
               >
                 {year}
               </button>
             ))}
           </div>
-        </div>
+        }
+      />
 
-        {/* Juxtaposition Concept Banner */}
-        <div className="mt-6 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <span>Mécanisme de superposition analytique</span>
-              <HelpTooltip
-                title="Juxtaposition des 3 sources analytiques"
-                position="bottom"
-                align="start"
-                content="Permet d'établir des corrélations scientifiquement rigoureuses : lorsqu'une balise Téléray enregistre une hausse ponctuelle, ce module vérifie simultanément si un épisode météorologique (pluie lessivant le radon) ou une alerte officielle d'autorité était en cours à ce moment précis."
-              />
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 flex items-center gap-3">
-              <Radio className="w-5 h-5 text-amber-400 shrink-0" />
-              <div>
-                <div className="font-bold text-amber-300">1. Mesure Téléray</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">Télémesures & pics enregistrés</div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3.5 flex items-center gap-3">
-              <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
-              <div>
-                <div className="font-bold text-rose-300">2. Alertes officielles</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">ASNR, IRSN, Sécurité civile, INES</div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 flex items-center gap-3">
-              <CloudRain className="w-5 h-5 text-sky-400 shrink-0" />
-              <div>
-                <div className="font-bold text-sky-300">3. Événements météo</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">Radon-washout, Sahara, Crue, Soleil</div>
-              </div>
-            </div>
-          </div>
+      {/* Explicit Transparency Notice */}
+      <div
+        style={{
+          backgroundColor: 'var(--rf-status-demo-bg)',
+          borderColor: 'var(--rf-status-demo-border)',
+          color: 'var(--rf-status-demo-text)',
+        }}
+        className="rounded-2xl border p-4 text-xs flex items-start gap-3"
+      >
+        <Info className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="leading-relaxed">
+          <strong>Cadre de lecture :</strong> Cette chronologie présente des <strong>scénarios documentés de référence</strong> destinés à illustrer l’interprétation scientifique (pics naturels sous orage vs exercices de sécurité civile). Elle ne remplace pas les flux d’alertes officielles en temps réel.
         </div>
       </div>
 
-      {/* 2026 Chronological Month Tree Navigation (As Diagrammed by User) */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-bold font-mono text-white flex items-center gap-2">
-              <span>Arborescence chronologique {selectedYear}</span>
-              <HelpTooltip
-                title="Navigation temporelle mensuelle"
-                position="bottom"
-                align="start"
-                content="Permet de naviguer mois par mois le long de la ligne du temps pour filtrer les événements historiques répertoriés. Sélectionnez un mois précis ou 'Année complète' pour visualiser tous les faits marquants."
-              />
-            </h2>
-            <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
-              {filteredEvents.length} événements répertoriés
-            </span>
+      {/* 3 analytical pillars (Level 1) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <Card padding="sm" className="flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0">
+            <Radio className="w-4 h-4" />
           </div>
-
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
-            <button
-              onClick={() => setActiveFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg transition ${
-                activeFilter === 'ALL'
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'bg-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Tous
-            </button>
-            <button
-              onClick={() => setActiveFilter('OFFICIAL')}
-              className={`px-2.5 py-1 rounded-lg transition ${
-                activeFilter === 'OFFICIAL'
-                  ? 'bg-rose-500 text-white font-bold'
-                  : 'bg-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Alertes INES / Exercices
-            </button>
-            <button
-              onClick={() => setActiveFilter('ENVIRONMENTAL')}
-              className={`px-2.5 py-1 rounded-lg transition ${
-                activeFilter === 'ENVIRONMENTAL'
-                  ? 'bg-sky-500 text-white font-bold'
-                  : 'bg-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Washout Radon / Météo
-            </button>
-            <button
-              onClick={() => setActiveFilter('SPIKES')}
-              className={`px-2.5 py-1 rounded-lg transition ${
-                activeFilter === 'SPIKES'
-                  ? 'bg-amber-600 text-white font-bold'
-                  : 'bg-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              Pics Téléray (+20%)
-            </button>
+          <div>
+            <div className="text-xs font-bold text-[var(--rf-app-text)]">1. Mesure gamma (Téléray)</div>
+            <p className="text-xs text-[var(--rf-app-text-secondary)] mt-0.5">
+              Variation locale du débit de dose ambiant en nanosieverts par heure (nSv/h).
+            </p>
           </div>
-        </div>
+        </Card>
 
-        {/* Tree Branch Diagram (Jan, Fév, Mars, Avril...) */}
+        <Card padding="sm" className="flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-rose-500/10 text-rose-700 dark:text-rose-400 shrink-0">
+            <AlertTriangle className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-[var(--rf-app-text)]">2. Contexte officiel (ASNR / IRSN)</div>
+            <p className="text-xs text-[var(--rf-app-text-secondary)] mt-0.5">
+              Communiqués d’autorité, exercices planifiés et classement éventuel sur l’échelle INES.
+            </p>
+          </div>
+        </Card>
+
+        <Card padding="sm" className="flex items-start gap-3">
+          <div className="p-2 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-400 shrink-0">
+            <CloudRain className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-[var(--rf-app-text)]">3. Contexte météorologique</div>
+            <p className="text-xs text-[var(--rf-app-text-secondary)] mt-0.5">
+              Lessivage naturel du radon par la pluie (« washout »), brumes sahariennes ou altitude.
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      {/* Filters & Monthly Navigation */}
+      <Card className="space-y-4">
+        <SectionHeader
+          icon={<Calendar className="w-4 h-4" />}
+          title={`Navigation chronologique ${selectedYear}`}
+          subtitle={`${filteredEvents.length} épisode(s) documenté(s) pour le filtre sélectionné`}
+          action={
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              {(
+                [
+                  { id: 'ALL', label: 'Tous' },
+                  { id: 'OFFICIAL', label: 'Alertes INES / Exercices' },
+                  { id: 'ENVIRONMENTAL', label: 'Pluie & Radon / Météo' },
+                  { id: 'SPIKES', label: 'Hausses ponctuelles (> +20 %)' },
+                ] as const
+              ).map(f => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setActiveFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl font-semibold transition cursor-pointer ${
+                    activeFilter === f.id
+                      ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824]'
+                      : 'bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[var(--rf-app-text-secondary)] hover:text-[var(--rf-app-text)]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          }
+        />
+
+        {/* Month Selector */}
         <div className="overflow-x-auto pb-1">
-          <div className="inline-flex items-center gap-2 min-w-full sm:min-w-0 font-mono text-xs">
+          <div className="inline-flex items-center gap-1.5 text-xs">
             <button
+              type="button"
               onClick={() => setSelectedMonth('ALL')}
-              className={`px-3 py-1.5 rounded-xl border transition ${
+              className={`px-3 py-1.5 rounded-xl border font-semibold transition cursor-pointer shrink-0 ${
                 selectedMonth === 'ALL'
-                  ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
-                  : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                  ? 'bg-[#174A68] text-white border-[#174A68] dark:bg-[#4BA3D0] dark:text-[#0D1824] dark:border-[#4BA3D0]'
+                  : 'bg-[var(--rf-app-surface-2)] border-[var(--rf-app-border)] text-[var(--rf-app-text-secondary)] hover:text-[var(--rf-app-text)]'
               }`}
             >
-              {selectedYear} • Année complète
+              {selectedYear} · Année complète
             </button>
-
-            <span className="text-slate-600">│</span>
 
             {TIMELINE_MONTHS.map(m => {
               const hasEvents = TIMELINE_EVENTS_2026.some(
@@ -253,23 +239,24 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
               return (
                 <button
                   key={m.num}
-                  onClick={() => setSelectedMonth(isSelected ? 'ALL' : m.num)}
-                  className={`px-3 py-1.5 rounded-xl border transition relative flex items-center gap-1 ${
-                    isSelected
-                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500 shadow-sm'
-                      : hasEvents
-                      ? 'bg-slate-950 border-slate-800 text-white hover:bg-slate-800'
-                      : 'bg-slate-950/40 border-slate-850 text-slate-600 cursor-not-allowed'
-                  }`}
+                  type="button"
                   disabled={!hasEvents}
+                  onClick={() => setSelectedMonth(isSelected ? 'ALL' : m.num)}
+                  className={`px-2.5 py-1.5 rounded-xl border font-medium transition flex items-center gap-1.5 shrink-0 ${
+                    isSelected
+                      ? 'bg-[#174A68] text-white border-[#174A68] dark:bg-[#4BA3D0] dark:text-[#0D1824] dark:border-[#4BA3D0] cursor-pointer'
+                      : hasEvents
+                      ? 'bg-[var(--rf-app-surface-2)] border-[var(--rf-app-border)] text-[var(--rf-app-text)] hover:border-[#287CA5] cursor-pointer'
+                      : 'bg-[var(--rf-app-surface-2)]/40 border-[var(--rf-app-border)]/50 text-[var(--rf-app-muted)] opacity-55 cursor-not-allowed'
+                  }`}
                 >
                   <span>{m.short}</span>
                   {hasEvents && (
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        isSelected ? 'bg-slate-950' : 'bg-amber-400'
+                        isSelected ? 'bg-current' : 'bg-[#16A6A0]'
                       }`}
-                    ></span>
+                    />
                   )}
                 </button>
               );
@@ -277,22 +264,31 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
           </div>
         </div>
 
-        {/* Recharts Year Overview Mini-Chart */}
-        <div className="pt-2">
-          <div className="h-36 w-full">
+        {/* Overview Area Chart (Dual Theme) */}
+        <ScientificDisclosure
+          title="Courbe de synthèse annuelle de référence (nSv/h)"
+          subtitle="Valeurs de référence mensuelles et pics ponctuels d’épisodes pluvieux illustratifs"
+          badge="Niveau 2 · Graphique illustratif"
+          defaultOpen
+        >
+          <div className="h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="timelineGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor={chartTheme.warningStroke} stopOpacity={0.35} />
+                    <stop offset="95%" stopColor={chartTheme.warningStroke} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-                <XAxis dataKey="month" stroke="#64748b" tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.gridColor} vertical={false} />
+                <XAxis
+                  dataKey="month"
+                  stroke={chartTheme.axisColor}
+                  tick={{ fontSize: 11, fill: chartTheme.tickColor }}
+                />
                 <YAxis
-                  stroke="#64748b"
-                  tick={{ fontSize: 10, fill: '#94a3b8' }}
+                  stroke={chartTheme.axisColor}
+                  tick={{ fontSize: 11, fill: chartTheme.tickColor }}
                   domain={[70, 260]}
                   unit=" nSv/h"
                 />
@@ -301,18 +297,25 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
                     if (active && payload && payload.length) {
                       const d = payload[0].payload;
                       return (
-                        <div className="rounded-xl border border-slate-700 bg-slate-950 p-2.5 font-mono text-xs text-white shadow-xl space-y-1">
-                          <div className="font-bold text-amber-400">{d.month} 2026</div>
-                          <div className="text-[11px] text-slate-300">
+                        <div
+                          style={{
+                            backgroundColor: chartTheme.tooltipBg,
+                            borderColor: chartTheme.tooltipBorder,
+                            color: chartTheme.tooltipText,
+                          }}
+                          className="rounded-xl border p-3 text-xs shadow-lg space-y-1"
+                        >
+                          <div className="font-bold">{d.month} {selectedYear} (Référence illustrative)</div>
+                          <div className="tabular-data">
                             Moyenne mensuelle : <strong>{d.avgDose} nSv/h</strong>
                           </div>
                           {d.peakDose > d.avgDose && (
-                            <div className="text-[11px] text-amber-300">
+                            <div className="tabular-data" style={{ color: chartTheme.warningStroke }}>
                               Pic météo ponctuel : <strong>{d.peakDose} nSv/h</strong>
                             </div>
                           )}
-                          <div className="text-[10px] text-slate-500">
-                            {d.eventCount} événement historique répertorié
+                          <div style={{ color: chartTheme.tooltipMuted }} className="text-[11px]">
+                            {d.eventCount} épisode répertorié
                           </div>
                         </div>
                       );
@@ -322,14 +325,19 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
                 />
                 <ReferenceLine
                   y={100}
-                  stroke="#10b981"
+                  stroke={chartTheme.referenceStroke}
                   strokeDasharray="3 3"
-                  label={{ value: 'Fond moyen ~100 nSv/h', fill: '#10b981', fontSize: 9, position: 'insideTopLeft' }}
+                  label={{
+                    value: 'Fond indicatif ~100 nSv/h',
+                    fill: chartTheme.referenceStroke,
+                    fontSize: 10,
+                    position: 'insideTopLeft',
+                  }}
                 />
                 <Area
                   type="monotone"
                   dataKey="peakDose"
-                  stroke="#f59e0b"
+                  stroke={chartTheme.warningStroke}
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#timelineGrad)"
@@ -337,209 +345,226 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div className="text-right text-[10px] font-mono text-slate-500 mt-1">
-            Évolution annuelle du débit de dose métropolitain et pics d'événements 2026
-          </div>
-        </div>
-      </div>
+          <p className="text-[11px] text-[var(--rf-app-muted)] mt-2 text-right">
+            Série pédagogique illustrant l’ampleur typique des pics de lessivage du radon sous orage.
+          </p>
+        </ScientificDisclosure>
+      </Card>
 
-      {/* JUXTAPOSED TIMELINE EVENTS CARDS */}
-      <div className="space-y-6">
+      {/* Timeline Events List */}
+      <div className="space-y-5">
         {filteredEvents.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl border border-slate-800 bg-slate-900/40 text-slate-400 font-mono text-xs">
-            Aucun événement ne correspond à ce filtre pour {selectedYear}.
-          </div>
+          <StateNotice
+            mode="empty"
+            title="Aucun épisode ne correspond à ce filtre"
+            description={`Aucun événement documenté pour ${selectedYear} avec les critères actifs.`}
+          />
         ) : (
           filteredEvents.map(evt => {
             const isExpanded = expandedEventId === evt.id;
+            const verdictTone =
+              evt.correlationVerdict.statusBadge === 'NATUREL_CONFIRMÉ'
+                ? 'ok'
+                : evt.correlationVerdict.statusBadge === 'EXERCICE_MAÎTRISÉ'
+                ? 'info'
+                : 'warn';
 
             return (
-              <div
-                key={evt.id}
-                className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 md:p-6 shadow-xl space-y-4 hover:border-slate-700 transition"
-              >
-                {/* Event Header Banner */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
-                  <div>
+              <Card key={evt.id} className="space-y-4">
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-[var(--rf-app-border)] pb-4">
+                  <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5" />
-                        <span>{evt.dateString}</span>
+                      <StatusPill
+                        tone="neutral"
+                        icon={<Calendar className="w-3.5 h-3.5" />}
+                        label={evt.dateString}
+                      />
+                      <span className="inline-flex items-center gap-1 text-xs text-[var(--rf-app-text-secondary)]">
+                        <MapPin className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4]" />
+                        <span>
+                          {evt.location} ({evt.departmentCode})
+                        </span>
                       </span>
-
-                      <span className="text-xs font-mono text-slate-400 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-sky-400" />
-                        <span>{evt.location} ({evt.departmentCode})</span>
-                      </span>
-
-                      {/* Verdict Badge */}
-                      <span
-                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                          evt.correlationVerdict.statusBadge === 'NATUREL_CONFIRMÉ'
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                            : evt.correlationVerdict.statusBadge === 'EXERCICE_MAÎTRISÉ'
-                            ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
-                            : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                        }`}
-                      >
-                        {evt.correlationVerdict.verdictTitle}
-                      </span>
+                      <StatusPill tone={verdictTone} label={evt.correlationVerdict.verdictTitle} />
                     </div>
-
-                    <h3 className="text-base md:text-lg font-bold font-mono text-white mt-2">
+                    <h3 className="text-base sm:text-lg font-bold text-[var(--rf-app-text)]">
                       {evt.title}
                     </h3>
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => setExpandedEventId(isExpanded ? null : evt.id)}
-                    className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-mono text-xs font-semibold transition flex items-center gap-1.5"
+                    className="self-start inline-flex items-center gap-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface-elevated)] border border-[var(--rf-app-border)] px-3 py-1.5 text-xs font-semibold text-[var(--rf-app-text)] transition cursor-pointer shrink-0"
                   >
-                    <span>{isExpanded ? 'Réduire' : 'Analyse complète'}</span>
+                    <span>{isExpanded ? 'Masquer l’analyse' : 'Détails scientifiques'}</span>
                     {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
                 </div>
 
-                {/* THE 3 JUXTAPOSED COLUMNS (Core User Requirement) */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                  
-                  {/* COLUMN 1: MESURE TÉLÉRAY */}
-                  <div className="rounded-xl border border-amber-500/30 bg-slate-950/80 p-4 space-y-2 flex flex-col justify-between">
+                {/* 3 Juxtaposed Columns */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* Column 1: Telemetry */}
+                  <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 flex flex-col justify-between gap-3">
                     <div>
-                      <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                        <span className="text-xs font-mono font-bold text-amber-300 flex items-center gap-1.5">
-                          <Radio className="w-4 h-4 text-amber-400" />
-                          <span>Mesure Téléray</span>
+                      <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-2">
+                        <span className="text-xs font-bold text-[var(--rf-app-text)] flex items-center gap-1.5">
+                          <Radio className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                          <span>Mesure gamma</span>
                         </span>
-                        <span className="text-[10px] font-mono bg-slate-900 px-1.5 py-0.5 rounded text-slate-400">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-muted)]">
                           {evt.teleray.validationStatus}
                         </span>
                       </div>
 
                       <div className="mt-3 flex items-baseline gap-2">
-                        <span className="text-2xl font-extrabold font-mono text-white">
+                        <span className="text-2xl font-bold tabular-data text-[var(--rf-app-text)]">
                           {evt.teleray.peakValue}
                         </span>
-                        <span className="text-xs font-mono text-slate-400">{evt.teleray.unit}</span>
+                        <span className="text-xs text-[var(--rf-app-muted)]">{evt.teleray.unit}</span>
                         {evt.teleray.deltaPercent > 5 && (
-                          <span className="text-xs font-mono text-amber-400 font-bold">
-                            (+{evt.teleray.deltaPercent.toFixed(1)}%)
+                          <span className="text-xs font-semibold tabular-data text-amber-700 dark:text-amber-400">
+                            (+{evt.teleray.deltaPercent.toFixed(1)} %)
                           </span>
                         )}
                       </div>
 
-                      <div className="text-[11px] font-mono text-slate-400 mt-1">
-                        Fond habituel : <strong>{evt.teleray.baselineValue} nSv/h</strong>
-                      </div>
+                      <p className="text-xs text-[var(--rf-app-text-secondary)] mt-1 tabular-data">
+                        Fond habituel du site : <strong>{evt.teleray.baselineValue} nSv/h</strong>
+                      </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-800/80 text-[10px] font-mono text-slate-400 space-y-1">
-                      <div className="text-slate-500 uppercase">Balises impliquées :</div>
-                      <div className="text-slate-300">{evt.teleray.stationsInvolved.join(', ')}</div>
+                    <div className="pt-2 border-t border-[var(--rf-app-border)] text-xs text-[var(--rf-app-text-secondary)] space-y-1">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--rf-app-muted)]">
+                        Stations concernées
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {evt.teleray.stationsInvolved.map(stName =>
+                          onSelectStationByName ? (
+                            <button
+                              key={stName}
+                              type="button"
+                              onClick={() => onSelectStationByName(stName)}
+                              className="underline text-[#174A68] dark:text-[#62B8E4] hover:opacity-80 cursor-pointer"
+                            >
+                              {stName}
+                            </button>
+                          ) : (
+                            <span key={stName} className="font-medium text-[var(--rf-app-text)]">
+                              {stName}
+                            </span>
+                          )
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {/* COLUMN 2: ALERTES OFFICIELLES (ASNR / IRSN) */}
-                  <div className="rounded-xl border border-rose-500/30 bg-slate-950/80 p-4 space-y-2 flex flex-col justify-between">
+                  {/* Column 2: Official context */}
+                  <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 flex flex-col justify-between gap-3">
                     <div>
-                      <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                        <span className="text-xs font-mono font-bold text-rose-300 flex items-center gap-1.5">
-                          <AlertTriangle className="w-4 h-4 text-rose-400" />
-                          <span>Alertes officielles</span>
+                      <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-2">
+                        <span className="text-xs font-bold text-[var(--rf-app-text)] flex items-center gap-1.5">
+                          <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                          <span>Contexte officiel</span>
                         </span>
-                        <span className="text-[10px] font-mono bg-rose-500/20 text-rose-300 px-1.5 py-0.5 rounded font-bold">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)]">
                           {evt.officialAlert.authority}
                         </span>
                       </div>
 
-                      <div className="mt-3">
-                        <div className="text-xs font-bold font-mono text-white">
+                      <div className="mt-3 space-y-1">
+                        <div className="text-xs font-bold text-[var(--rf-app-text)]">
                           {evt.officialAlert.title}
                         </div>
-                        <div className="text-[11px] font-mono text-amber-300 mt-1">
-                          Échelle : <strong>{evt.officialAlert.inesLabel}</strong>
+                        <div className="text-xs text-[var(--rf-app-text-secondary)]">
+                          Échelle INES : <strong>{evt.officialAlert.inesLabel}</strong>
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                      <p className="text-xs text-[var(--rf-app-text-secondary)] mt-2 leading-relaxed">
                         {evt.officialAlert.summary}
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-800/80 text-[10px] font-mono text-emerald-400 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Impact sanitaire nul sur les populations</span>
+                    <div className="pt-2 border-t border-[var(--rf-app-border)] text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Impact sanitaire documenté : nul sur la population</span>
                     </div>
                   </div>
 
-                  {/* COLUMN 3: ÉVÉNEMENTS ENVIRONNEMENTAUX */}
-                  <div className="rounded-xl border border-sky-500/30 bg-slate-950/80 p-4 space-y-2 flex flex-col justify-between">
+                  {/* Column 3: Weather / Environment */}
+                  <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 flex flex-col justify-between gap-3">
                     <div>
-                      <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                        <span className="text-xs font-mono font-bold text-sky-300 flex items-center gap-1.5">
-                          <span>{evt.environmental.icon}</span>
-                          <span>Événement météo</span>
+                      <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-2">
+                        <span className="text-xs font-bold text-[var(--rf-app-text)] flex items-center gap-1.5">
+                          <CloudRain className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                          <span>Facteur météo</span>
                         </span>
-                        <span className="text-[10px] font-mono bg-sky-500/10 text-sky-300 px-1.5 py-0.5 rounded">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-muted)]">
                           Environnement
                         </span>
                       </div>
 
-                      <div className="mt-3">
-                        <div className="text-xs font-bold font-mono text-white">
-                          {evt.environmental.phenomenonLabel}
-                        </div>
+                      <div className="mt-3 text-xs font-bold text-[var(--rf-app-text)]">
+                        {evt.environmental.phenomenonLabel}
                       </div>
 
-                      <p className="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                      <p className="text-xs text-[var(--rf-app-text-secondary)] mt-2 leading-relaxed">
                         {evt.environmental.meteorologicalContext}
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-800/80 text-[10px] font-mono text-slate-400">
-                      <span className="text-sky-300">Impact capteurs : </span>
+                    <div className="pt-2 border-t border-[var(--rf-app-border)] text-xs text-[var(--rf-app-text-secondary)]">
+                      <strong className="text-[var(--rf-app-text)]">Effet observé : </strong>
                       <span>{evt.environmental.impactOnMeasurements}</span>
                     </div>
                   </div>
-
                 </div>
 
-                {/* HISTORICAL CORRELATION SYNTHESIS BANNER */}
-                <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs font-mono space-y-2">
-                  <div className="flex items-center justify-between text-slate-300 font-bold text-[11px]">
-                    <span className="flex items-center gap-1.5 text-amber-400">
-                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                      <span>Synthèse de corrélation croisée :</span>
+                {/* Synthesis & Level 2 Disclosure */}
+                <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--rf-app-text)]">
+                      <ShieldCheck className="w-4 h-4 text-[#16A6A0]" />
+                      <span>Synthèse d’interprétation</span>
                     </span>
-                    <span className="text-emerald-400 font-bold">
-                      {evt.correlationVerdict.isArtificialContamination ? '⚠️ Rejet signalé' : '✅ 0 rejet artificiel'}
-                    </span>
+                    <StatusPill
+                      tone={evt.correlationVerdict.isArtificialContamination ? 'warn' : 'ok'}
+                      label={
+                        evt.correlationVerdict.isArtificialContamination
+                          ? 'Rejet ou incident signalé'
+                          : 'Aucun rejet artificiel documenté'
+                      }
+                    />
                   </div>
 
-                  <p className="text-slate-300 text-[11px] leading-relaxed">
+                  <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
                     {evt.correlationVerdict.verdictExplanation}
                   </p>
 
-                  {/* Deep detailed expansion */}
                   {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-slate-800 text-[11px] space-y-2 text-slate-400">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <strong className="text-slate-200">Action administrative menée :</strong>
-                          <p className="mt-0.5">{evt.officialAlert.actionTaken}</p>
+                    <div className="mt-3 pt-3 border-t border-[var(--rf-app-border)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <div className="font-semibold text-[var(--rf-app-text)]">
+                          Action des autorités compétentes
                         </div>
-                        <div>
-                          <strong className="text-slate-200">Contrôle de conformité métrologique :</strong>
-                          <p className="mt-0.5">
-                            Données archivées dans le référentiel national Téléray de l'ASNR et transmises au réseau européen EURDEP.
-                          </p>
+                        <p className="mt-1 text-[var(--rf-app-text-secondary)] leading-relaxed">
+                          {evt.officialAlert.actionTaken}
+                        </p>
+                      </div>
+                      <div>
+                        <div className="font-semibold text-[var(--rf-app-text)]">
+                          Traçabilité métrologique
                         </div>
+                        <p className="mt-1 text-[var(--rf-app-text-secondary)] leading-relaxed">
+                          Scénario basé sur les modalités d’archivage Téléray (ASNR) et d’échange européen EURDEP (European Radiological Data Exchange Platform).
+                        </p>
                       </div>
                     </div>
                   )}
                 </div>
-
-              </div>
+              </Card>
             );
           })
         )}

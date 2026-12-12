@@ -1,17 +1,33 @@
 import React, { useState, useMemo } from 'react';
-import type { Station, ObservationMode, AuditTimestamps } from '../types/radiation';
+import type {
+  Station,
+  ObservationMode,
+  AuditTimestamps,
+  NetworkHealthSummary,
+  OfficialAlert,
+} from '../types/radiation';
 import { ObservationModeSelector } from '../components/ObservationModeSelector';
 import { MultiEnvironmentTree } from '../components/MultiEnvironmentTree';
 import { NationalDistributionCard } from '../components/NationalDistributionCard';
 import { QualityBadge } from '../components/QualityBadge';
+import { DataNatureBadge } from '../components/DataNatureBadge';
 import { OperaAirPanel } from '../components/OperaAirPanel';
 import { HydrotelerayPanel } from '../components/HydrotelerayPanel';
 import { FavoriteStationsSection } from '../components/FavoriteStationsSection';
 import { HelpTooltip } from '../components/HelpTooltip';
+import {
+  Card,
+  PageHeader,
+  SectionHeader,
+  MetricCard,
+  StatusPill,
+  ScientificDisclosure,
+  StateNotice,
+} from '../components/ui/primitives';
+import { evaluateMeasurementQuality } from '../utils/quality';
 import type { FavoriteItemData } from '../hooks/useFavorites';
 import {
   safeFormatTime,
-  safeFormatDate,
   safeFormatDateTime,
   safeFormatNumber,
 } from '../utils/dateUtils';
@@ -27,14 +43,19 @@ import {
   ShieldCheck,
   Activity,
   Layers,
-  Wind,
-  Droplets,
-  ChevronDown,
-  ChevronUp,
   GitCompare,
   Server,
   Database,
   HelpCircle,
+  History,
+  Mountain,
+  CloudRain,
+  Gauge,
+  ArrowRightLeft,
+  Cpu,
+  FlaskConical,
+  CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import type { NavTab } from '../components/Navigation';
 
@@ -56,6 +77,9 @@ interface HomePageProps {
   fastRefreshDuration?: number | null;
   lastFavoritesRefresh?: Date | null;
   onOpenOfflineCenter?: () => void;
+  networkHealthSummary?: NetworkHealthSummary | null;
+  activeAlerts?: OfficialAlert[];
+  isLoading?: boolean;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -76,325 +100,637 @@ export const HomePage: React.FC<HomePageProps> = ({
   fastRefreshDuration,
   lastFavoritesRefresh,
   onOpenOfflineCenter,
+  networkHealthSummary,
+  activeAlerts = [],
+  isLoading = false,
 }) => {
   const [observationMode, setObservationMode] = useState<ObservationMode>('ALL');
   const [selectedNuclide, setSelectedNuclide] = useState<string>('ALL');
   const [aerosolUnit, setAerosolUnit] = useState<'ubqm3' | 'bqm3'>('ubqm3');
   const [showTree, setShowTree] = useState<boolean>(false);
 
-  // Counts for observation modes
-  const counts = useMemo(() => ({
-    all: stations.length,
-    ambient: stations.filter(s => !s.measurement_type || s.measurement_type === 'AMBIENT_GAMMA_DOSE_RATE').length,
-    aerosols: stations.filter(s => s.source_code === 'OPERA_AIR' || s.measurement_type === 'ATMOSPHERIC_AEROSOLS').length,
-    water: stations.filter(s => s.source_code === 'HYDROTELERAY' || s.measurement_type === 'WATER_RADIOACTIVITY').length,
-    citizen: stations.filter(s => s.source_code === 'OPENRADIATION' || s.source_code === 'SAFECAST').length,
-  }), [stations]);
+  const counts = useMemo(
+    () => ({
+      all: stations.length,
+      ambient: stations.filter(
+        s => !s.measurement_type || s.measurement_type === 'AMBIENT_GAMMA_DOSE_RATE'
+      ).length,
+      aerosols: stations.filter(
+        s => s.source_code === 'OPERA_AIR' || s.measurement_type === 'ATMOSPHERIC_AEROSOLS'
+      ).length,
+      water: stations.filter(
+        s => s.source_code === 'HYDROTELERAY' || s.measurement_type === 'WATER_RADIOACTIVITY'
+      ).length,
+      citizen: stations.filter(
+        s => s.source_code === 'OPENRADIATION' || s.source_code === 'SAFECAST'
+      ).length,
+    }),
+    [stations]
+  );
 
-  // Vue nationale operational statistics
-  const nationalStats = useMemo(() => {
-    const activeCount = stations.filter(s => s.is_active !== false).length;
-    const availableCount = stations.filter(
-      s => s.is_active !== false && s.latest_measurement?.value !== undefined && s.latest_measurement.quality_status !== 'MISSING'
-    ).length;
-    const offlineCount = Math.max(0, activeCount - availableCount);
+  // Honest computed synthesis from real payloads
+  const synthesis = useMemo(() => {
+    const knownStations =
+      networkHealthSummary?.total_registered_stations ?? stations.length;
 
-    const lastSyncTime = safeFormatTime(lastUpdated, { hour: '2-digit', minute: '2-digit' }, '10:42');
+    const evaluatedStations = stations.map(st => {
+      const m = st.latest_measurement;
+      const effectiveNature =
+        m?.is_simulated || st.is_simulated
+          ? 'DEMO'
+          : m?.data_nature || st.data_nature || 'LIVE';
+      const evalRes = evaluateMeasurementQuality(
+        m?.measured_at,
+        m?.quality_status,
+        st.source_code,
+        st.measurement_type,
+        effectiveNature
+      );
+      return { station: st, measurement: m, quality: evalRes, dataNature: effectiveNature };
+    });
+
+    const recentValidGamma = evaluatedStations.filter(
+      item =>
+        (!item.station.measurement_type ||
+          item.station.measurement_type === 'AMBIENT_GAMMA_DOSE_RATE') &&
+        item.measurement?.value != null &&
+        item.dataNature !== 'DEMO' &&
+        item.dataNature !== 'UNAVAILABLE' &&
+        !item.quality.isStale &&
+        item.quality.status !== 'MISSING' &&
+        item.quality.status !== 'INVALID'
+    );
+
+    const anyRecentVerified = evaluatedStations.filter(
+      item =>
+        item.measurement?.value != null &&
+        item.dataNature !== 'DEMO' &&
+        item.dataNature !== 'UNAVAILABLE' &&
+        !item.quality.isStale &&
+        item.quality.status !== 'MISSING'
+    );
+
+    const gammaValues = recentValidGamma
+      .map(i => i.measurement!.value)
+      .sort((a, b) => a - b);
+
+    const medianGamma =
+      gammaValues.length > 0
+        ? gammaValues[Math.floor(gammaValues.length / 2)]
+        : null;
+    const minGamma = gammaValues.length > 0 ? gammaValues[0] : null;
+    const maxGamma =
+      gammaValues.length > 0 ? gammaValues[gammaValues.length - 1] : null;
+
+    const transmittingRecent =
+      networkHealthSummary?.stations_transmitting_recent ??
+      anyRecentVerified.length;
+
+    const totalSources = 6;
+    const unavailableSources = networkHealthSummary?.unavailable_sources_count;
+    const activeSources =
+      unavailableSources !== undefined
+        ? Math.max(0, totalSources - unavailableSources)
+        : networkHealthSummary?.active_sources_count;
+
+    const syncLabel = networkHealthSummary?.last_sync_timestamp
+      ? networkHealthSummary.last_sync_timestamp
+      : lastUpdated
+      ? safeFormatTime(lastUpdated, { hour: '2-digit', minute: '2-digit' }, 'Non disponible')
+      : 'Non disponible';
 
     return {
-      activeCount,
-      availableCount,
-      offlineCount,
-      lastSyncTime,
+      knownStations,
+      transmittingRecent,
+      verifiedRecentCount: anyRecentVerified.length,
+      medianGamma,
+      minGamma,
+      maxGamma,
+      totalSources,
+      activeSources,
+      unavailableSources,
+      syncLabel,
+      hasLiveGammaSample: gammaValues.length > 0,
     };
-  }, [stations, lastUpdated]);
+  }, [stations, networkHealthSummary, lastUpdated]);
 
-  const formattedUpdate = safeFormatDateTime(lastUpdated, 'Récemment');
+  const formattedUpdate = lastUpdated
+    ? safeFormatDateTime(lastUpdated, 'Non disponible')
+    : 'Non disponible';
 
   const nearestMeas = nearestStation?.latest_measurement;
+  const nearestNature = nearestStation
+    ? nearestMeas?.is_simulated || nearestStation.is_simulated
+      ? 'DEMO'
+      : nearestMeas?.data_nature || nearestStation.data_nature || 'LIVE'
+    : undefined;
+  const nearestQuality = nearestStation
+    ? evaluateMeasurementQuality(
+        nearestMeas?.measured_at,
+        nearestMeas?.quality_status,
+        nearestStation.source_code,
+        nearestStation.measurement_type,
+        nearestNature
+      )
+    : null;
+
   const isAnyDemo = stations.some(s => s.is_simulated || s.data_nature === 'DEMO');
 
+  const quickModules: Array<{
+    tab: NavTab;
+    title: string;
+    subtitle: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      tab: 'map',
+      title: 'Carte interactive',
+      subtitle: 'Explorer les stations sur le territoire',
+      icon: <Map className="w-5 h-5" />,
+    },
+    {
+      tab: 'stations',
+      title: 'Stations',
+      subtitle: `${stations.length} stations répertoriées`,
+      icon: <Radio className="w-5 h-5" />,
+    },
+    {
+      tab: 'compare',
+      title: 'Comparer',
+      subtitle: 'Courbes et géologie sur même unité',
+      icon: <GitCompare className="w-5 h-5" />,
+    },
+    {
+      tab: 'alerts',
+      title: 'Alertes officielles',
+      subtitle: 'Communiqués ASNR / INES',
+      icon: <AlertTriangle className="w-5 h-5" />,
+    },
+    {
+      tab: 'timeline',
+      title: 'Chronologie',
+      subtitle: 'Mesures, météo et événements',
+      icon: <History className="w-5 h-5" />,
+    },
+    {
+      tab: 'health',
+      title: 'Santé du réseau',
+      subtitle: 'Fiabilité et état des connecteurs',
+      icon: <Activity className="w-5 h-5" />,
+    },
+  ];
+
+  const pedagogicalCards = [
+    {
+      title: 'Qu’est-ce qu’un nanosievert par heure (nSv/h) ?',
+      body: "C'est l'unité de débit de dose externe ambiant. En France, le fond naturel ordinaire va d'environ 50 à 250 nSv/h selon les roches et l'altitude.",
+      icon: <Gauge className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />,
+      tab: 'info' as NavTab,
+    },
+    {
+      title: 'Sievert (Sv) vs Becquerel (Bq)',
+      body: 'Le Becquerel mesure une activité présente dans l’air ou l’eau ; le Sievert évalue l’effet biologique d’une exposition sur l’organisme.',
+      icon: <ArrowRightLeft className="w-4 h-4 text-[#16A6A0]" />,
+      tab: 'types' as NavTab,
+    },
+    {
+      title: 'Pourquoi Limoges diffère de Paris ?',
+      body: 'Un sol granitique (Massif central, Bretagne) contient davantage de radioéléments naturels qu’un bassin calcaire (Paris), sans danger particulier.',
+      icon: <Mountain className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />,
+      tab: 'compare' as NavTab,
+    },
+    {
+      title: 'Pourquoi la pluie augmente parfois la mesure ?',
+      body: 'Les averses rabattent au sol les descendants naturels du radon présents dans l’air, créant un pic bref de quelques heures.',
+      icon: <CloudRain className="w-4 h-4 text-[#16A6A0]" />,
+      tab: 'info' as NavTab,
+    },
+    {
+      title: 'Téléray, OPERA-Air et HydroTéléray',
+      body: "L'ASNR associe sondes gamma continues (air ambiant), filtres aérosols (très fines traces) et suivi des cours d'eau.",
+      icon: <Layers className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />,
+      tab: 'types' as NavTab,
+    },
+    {
+      title: 'Mesure officielle vs donnée citoyenne',
+      body: 'Les réseaux publics assurent un étalonnage réglementaire ; les réseaux citoyens complètent le maillage par des relevés ouverts.',
+      icon: <ShieldCheck className="w-4 h-4 text-[#16A6A0]" />,
+      tab: 'sources' as NavTab,
+    },
+  ];
+
   return (
-    <div className="space-y-6 pb-20 md:pb-8">
-      {/* Demo Disclaimer Banner if running simulated data */}
+    <div className="space-y-6 pb-8">
+      {/* Demo Mode Notice */}
       {isAnyDemo && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200 text-xs shadow-lg backdrop-blur-md flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+        <div
+          style={{
+            backgroundColor: 'var(--rf-status-demo-bg)',
+            borderColor: 'var(--rf-status-demo-border)',
+            color: 'var(--rf-status-demo-text)',
+          }}
+          className="rounded-2xl border p-4 text-xs flex items-start gap-3"
+        >
+          <FlaskConical className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="font-bold text-amber-300 uppercase tracking-wide text-[11px] font-mono flex items-center gap-1.5">
-              <span>Mode Démonstration Actif — Données simulées d'étalonnage</span>
+            <div className="font-bold text-sm">
+              Mode démonstration actif — valeurs d’illustration
             </div>
-            <p className="text-slate-300 leading-relaxed">
-              En l'absence de flux ouvert temps réel certifié ASNR/Téléray, les valeurs affichées sont des <strong>estimations de référence géologique</strong> (fond granitique vs sédimentaire) et <strong>ne doivent pas être interprétées comme des télémesures certifiées en direct</strong>.
+            <p className="leading-relaxed opacity-90">
+              Les séries affichées en mode démonstration simulent des profils géologiques de référence. Elles ne constituent ni des mesures temps réel ni des relevés officiels.
             </p>
           </div>
         </div>
       )}
 
-      {/* Hero Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900/90 via-slate-950 to-slate-950 p-6 md:p-8 shadow-2xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-amber-400">
-                <Activity className="w-3 h-3" /> SURVEILLANCE RADIOLOGIQUE NATIONALE
-              </span>
-              {isCached && (
-                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">
-                  Cache local
-                </span>
-              )}
+      {/* Level 1 Hero Header */}
+      <PageHeader
+        eyebrow="Surveillance radiologique environnementale · France"
+        icon={<Activity className="w-4 h-4" />}
+        title="Comprendre la surveillance radiologique en France"
+        subtitle="Consultez en langage clair le débit de dose ambiant (Téléray), les traces atmosphériques (OPERA-Air), le suivi fluvial (HydroTéléray) et les réseaux ouverts, avec accès complet aux métadonnées scientifiques."
+        meta={
+          <>
+            <StatusPill
+              tone={isCached ? 'warn' : 'info'}
+              icon={<Calendar className="w-3.5 h-3.5" />}
+              label={`${isCached ? 'Cache local' : 'Dernière récupération'} : ${formattedUpdate}`}
+            />
+            {onOpenOfflineCenter && (
+              <button
+                type="button"
+                onClick={onOpenOfflineCenter}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface)] px-2.5 py-1 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] transition cursor-pointer"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>État hors connexion</span>
+              </button>
+            )}
+          </>
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onTabChange('map')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] px-4 py-2 text-xs font-semibold transition cursor-pointer"
+            >
+              <Map className="w-4 h-4" />
+              <span>Explorer la carte</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('info')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--rf-app-text)] transition cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+              <span>Guide des unités</span>
+            </button>
+          </div>
+        }
+      />
+
+      {isLoading && stations.length === 0 ? (
+        <StateNotice
+          mode="loading"
+          title="Chargement des données de surveillance"
+          description="Récupération de l’état des stations et des dernières mesures disponibles..."
+        />
+      ) : (
+        <>
+          {/* Section 1: Synthèse générale (4 honest KPI cards) */}
+          <section className="space-y-3">
+            <SectionHeader
+              title="Synthèse générale"
+              subtitle="Indicateurs factuels distinguant les stations répertoriées des stations disposant d’une mesure récente."
+              icon={<Activity className="w-4 h-4" />}
+              action={
+                <button
+                  type="button"
+                  onClick={() => onTabChange('health')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline cursor-pointer"
+                >
+                  <span>Détails de fiabilité</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              }
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <MetricCard
+                label="Stations répertoriées"
+                value={synthesis.knownStations > 0 ? synthesis.knownStations : '—'}
+                unit="stations"
+                hint="Catalogue total connu"
+                icon={<Database className="w-4 h-4" />}
+              />
+
+              <MetricCard
+                label="Mesures récentes vérifiées"
+                value={stations.length > 0 ? synthesis.transmittingRecent : '—'}
+                unit={
+                  synthesis.knownStations > 0
+                    ? `/ ${synthesis.knownStations}`
+                    : undefined
+                }
+                hint={
+                  synthesis.transmittingRecent > 0
+                    ? 'Hors données périmées ou démo'
+                    : 'Aucune mesure récente en direct'
+                }
+                tone={synthesis.transmittingRecent > 0 ? 'ok' : 'warn'}
+                statusLabel={synthesis.transmittingRecent > 0 ? 'Vérifiées' : 'Indisponibles'}
+                icon={<Radio className="w-4 h-4" />}
+              />
+
+              <MetricCard
+                label="Sources actives"
+                value={
+                  synthesis.activeSources !== undefined
+                    ? `${synthesis.activeSources} / ${synthesis.totalSources}`
+                    : 'Non disponible'
+                }
+                hint={
+                  synthesis.unavailableSources !== undefined && synthesis.unavailableSources > 0
+                    ? `${synthesis.unavailableSources} source(s) indisponible(s)`
+                    : 'Voir le détail par connecteur'
+                }
+                tone={
+                  synthesis.unavailableSources === undefined
+                    ? 'neutral'
+                    : synthesis.unavailableSources === 0
+                    ? 'ok'
+                    : 'warn'
+                }
+                statusLabel={
+                  synthesis.unavailableSources === undefined
+                    ? 'Statut en attente'
+                    : synthesis.unavailableSources === 0
+                    ? 'Connecteurs actifs'
+                    : 'Dégradation partielle'
+                }
+                icon={<Server className="w-4 h-4" />}
+              />
+
+              <MetricCard
+                label="Dernière synchronisation"
+                value={synthesis.syncLabel}
+                hint={isCached ? 'Données lues depuis le cache local' : 'Dernier cycle serveur'}
+                tone={isCached ? 'warn' : 'info'}
+                statusLabel={isCached ? 'Cache local' : 'Synchronisé'}
+                icon={<Clock className="w-4 h-4" />}
+              />
             </div>
-            <h1 className="mt-2 text-2xl md:text-4xl font-extrabold tracking-tight text-white font-mono">
-              RADIATION FRANCE
-            </h1>
-            <p className="mt-1 text-xs md:text-sm text-slate-400 max-w-xl">
-              Consultez en direct les deux niveaux de surveillance radiologique d'État : le <strong>débit gamma ambiant (Téléray)</strong> et la <strong>recherche de radionucléides dans l'atmosphère (OPERA-Air)</strong>.
-            </p>
-          </div>
+          </section>
 
-          <div className="flex flex-col items-start md:items-end justify-center text-xs text-slate-400">
-            <span className="text-[11px] uppercase tracking-wider text-slate-500">Dernière mise à jour</span>
-            <span className="font-mono text-slate-200 font-semibold flex items-center gap-1 mt-0.5">
-              <Calendar className="w-3.5 h-3.5 text-amber-400" />
-              {formattedUpdate}
-            </span>
-          </div>
-        </div>
+          {/* Section 2: Comprendre la situation (3 direct plain-language cards) */}
+          <section className="space-y-3">
+            <SectionHeader
+              title="Comprendre la situation"
+              subtitle="Trois repères immédiats fondés uniquement sur les mesures disponibles."
+              icon={<HelpCircle className="w-4 h-4" />}
+            />
 
-        {/* Rigorous 3-step audit timestamps sequence (User Request) */}
-        {auditTimestamps && (
-          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs font-mono">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2">
-              <span className="text-slate-500 uppercase tracking-wider font-semibold flex items-center gap-1.5">
-                <span>Traçabilité & Horodatage</span>
-                <HelpTooltip
-                  title="Traçabilité de la mesure (Audit 3 étapes)"
-                  position="bottom"
-                  align="start"
-                  content="Chaîne de confiance à 3 niveaux : 1) Horodatage de détection physique sur le capteur, 2) Réception et validation cryptographique par le serveur central, 3) Stockage persistant chiffré dans la base locale Dexie de votre appareil pour fonctionnement hors ligne garanti."
-                />
-              </span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Question 1 */}
+              <Card className="space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--rf-app-muted)]">
+                      1. Niveaux généraux observés
+                    </span>
+                    <StatusPill
+                      tone={synthesis.hasLiveGammaSample ? 'info' : 'neutral'}
+                      label={synthesis.hasLiveGammaSample ? 'Mesures gamma' : 'Non déterminable'}
+                      className="text-[11px] py-0.5 px-2"
+                    />
+                  </div>
+                  {synthesis.hasLiveGammaSample &&
+                  synthesis.medianGamma !== null &&
+                  synthesis.minGamma !== null &&
+                  synthesis.maxGamma !== null ? (
+                    <>
+                      <p className="text-lg font-bold tabular-data text-[var(--rf-app-text)]">
+                        Médiane : {safeFormatNumber(synthesis.medianGamma, 1)} nSv/h
+                      </p>
+                      <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                        Valeurs récentes comprises entre{' '}
+                        <strong className="tabular-data">{safeFormatNumber(synthesis.minGamma, 1)}</strong> et{' '}
+                        <strong className="tabular-data">{safeFormatNumber(synthesis.maxGamma, 1)} nSv/h</strong>. Les différences régionales reflètent d’abord la géologie locale (granite vs calcaire).
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-bold text-[var(--rf-app-text)]">
+                        Situation non déterminable avec les données disponibles
+                      </p>
+                      <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                        Aucune mesure gamma récente et vérifiée n’est disponible en direct pour synthétiser un niveau national fiable.
+                      </p>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onTabChange('compare')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline w-fit cursor-pointer"
+                >
+                  <span>Comparer plusieurs stations</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </Card>
+
+              {/* Question 2 */}
+              <Card className="space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--rf-app-muted)]">
+                      2. Alertes officielles
+                    </span>
+                    <StatusPill
+                      tone={activeAlerts.length > 0 ? 'alert' : 'info'}
+                      label={
+                        activeAlerts.length > 0
+                          ? `${activeAlerts.length} active${activeAlerts.length > 1 ? 's' : ''}`
+                          : 'Aucune remontée'
+                      }
+                      className="text-[11px] py-0.5 px-2"
+                    />
+                  </div>
+                  <p className="text-lg font-bold text-[var(--rf-app-text)]">
+                    {activeAlerts.length > 0
+                      ? `${activeAlerts.length} communiqué${activeAlerts.length > 1 ? 's' : ''} officiel${activeAlerts.length > 1 ? 's' : ''}`
+                      : 'Aucune alerte importée dans l’outil'}
+                  </p>
+                  <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                    L’absence d’alerte dans Radiator ne prouve jamais qu’aucune alerte officielle n’existe. En situation d’urgence, consultez les canaux d’État (ASNR, Préfecture, FR-Alert).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onTabChange('alerts')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline w-fit cursor-pointer"
+                >
+                  <span>Consulter le journal des alertes</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </Card>
+
+              {/* Question 3 */}
+              <Card className="space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--rf-app-muted)]">
+                      3. Disponibilité et fraîcheur
+                    </span>
+                    <StatusPill
+                      tone={synthesis.verifiedRecentCount > 0 ? 'ok' : 'warn'}
+                      label={
+                        synthesis.verifiedRecentCount > 0
+                          ? 'Données récentes'
+                          : 'Données limitées'
+                      }
+                      className="text-[11px] py-0.5 px-2"
+                    />
+                  </div>
+                  <p className="text-lg font-bold tabular-data text-[var(--rf-app-text)]">
+                    {synthesis.verifiedRecentCount} / {stations.length} stations récentes
+                  </p>
+                  <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                    Les données en direct, en cache, périmées ou d’essai sont strictement séparées. Un simple catalogue de stations ne garantit pas qu’elles transmettent toutes au même instant.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onTabChange('health')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline w-fit cursor-pointer"
+                >
+                  <span>Voir l’état détaillé des réseaux</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </Card>
+            </div>
+          </section>
+
+          {/* Nearest Station Card */}
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] bg-slate-800 px-2 py-0.5 rounded text-slate-300">
-                  {isCached ? 'Mode Cache Local (Dexie)' : 'Mode En Direct (Flux Réseau)'}
-                </span>
-                {onOpenOfflineCenter && (
-                  <button
-                    onClick={onOpenOfflineCenter}
-                    className="text-[10px] bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded font-bold transition flex items-center gap-1"
-                  >
-                    <span>Centre d'information hors connexion</span>
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="flex items-center gap-2 bg-slate-950/60 border border-slate-800/80 px-2.5 py-1.5 rounded-lg">
-                <Radio className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <div className="truncate">
-                  <div className="text-[10px] text-slate-500">Mesure effectuée</div>
-                  <div className="text-white font-semibold">
-                    {safeFormatTime(auditTimestamps.data_timestamp)}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 bg-slate-950/60 border border-slate-800/80 px-2.5 py-1.5 rounded-lg">
-                <Server className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <div className="truncate">
-                  <div className="text-[10px] text-slate-500">Reçue par serveur</div>
-                  <div className="text-white font-semibold">
-                    {safeFormatTime(auditTimestamps.server_timestamp)}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 bg-slate-950/60 border border-slate-800/80 px-2.5 py-1.5 rounded-lg">
-                <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <div className="truncate">
-                  <div className="text-[10px] text-slate-500">Mise en cache</div>
-                  <div className="text-white font-semibold">
-                    {safeFormatTime(auditTimestamps.cache_timestamp)}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Nearest Station Card or Location Prompt */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2 rounded-2xl bg-slate-900/80 border border-slate-800 p-5 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-sky-400" />
-                <h2 className="text-sm font-semibold text-white">
-                  {nearestStation ? 'Station la plus proche' : 'Votre station locale'}
+                <MapPin className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+                <h2 className="text-base font-bold text-[var(--rf-app-text)]">
+                  {nearestStation ? 'Station de référence la plus proche' : 'Votre station locale'}
                 </h2>
                 <HelpTooltip
-                  title="Localisation de la station la plus proche"
+                  title="Localisation par proximité"
                   position="bottom"
                   align="start"
-                  content="Détermine par calcul géodésique (formule de haversine) la balise de surveillance métrologique active la plus proche de votre position géographique afin d'évaluer le débit de dose gamma ambiant réel à proximité de votre domicile."
+                  content="Identifie la station la plus proche de votre position géographique afin d'afficher la dernière mesure disponible et son contexte local."
                 />
               </div>
               <button
+                type="button"
                 onClick={onRequestGeolocation}
                 disabled={isLocating}
-                className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-700 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--rf-app-text)] transition cursor-pointer"
               >
-                <Navigation className={`w-3 h-3 text-sky-400 ${isLocating ? 'animate-spin' : ''}`} />
-                <span>{nearestStation ? 'Actualiser GPS' : '📍 Ma position'}</span>
+                <Navigation
+                  className={`w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4] ${isLocating ? 'animate-spin' : ''}`}
+                />
+                <span>{nearestStation ? 'Actualiser ma position' : 'Utiliser ma position'}</span>
               </button>
             </div>
 
             {nearestStation && nearestMeas ? (
-              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="text-base font-bold text-white flex items-center gap-2">
-                    <span>{nearestStation.name}</span>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-lg font-bold text-[var(--rf-app-text)]">
+                      {nearestStation.name}
+                    </span>
                     {nearestStation.distance_km !== undefined && (
-                      <span className="text-xs font-normal text-sky-400">
-                        (~{nearestStation.distance_km} km)
+                      <span className="text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] tabular-data">
+                        ({nearestStation.distance_km} km)
                       </span>
                     )}
+                    {nearestQuality && (
+                      <DataNatureBadge
+                        dataNature={nearestNature}
+                        isSimulated={nearestMeas.is_simulated ?? nearestStation.is_simulated}
+                        validationStatus={nearestStation.validation_status}
+                      />
+                    )}
                   </div>
-                  <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
-                    <span>Source : {nearestStation.source_name || nearestStation.source_code || 'Téléray / ASNR'}</span>
-                    <span>•</span>
+
+                  <div className="text-xs text-[var(--rf-app-muted)] flex flex-wrap items-center gap-2">
                     <span>
-                      {safeFormatTime(nearestMeas.measured_at, {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                      Source : {nearestStation.source_name || nearestStation.source_code || 'Non précisée'}
+                    </span>
+                    <span>•</span>
+                    <span className="tabular-data">
+                      Mesuré le {safeFormatDateTime(nearestMeas.measured_at, 'Horodatage indisponible')}
                     </span>
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => onSelectStation(nearestStation.id)}
-                    className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-mono font-medium transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] transition cursor-pointer"
                   >
-                    <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Pourquoi cette valeur ({safeFormatNumber(nearestMeas.value, 1)} {nearestMeas.unit || 'nSv/h'}) ?</span>
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Pourquoi cette valeur ?</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-4">
-                  <div className="flex flex-col items-end text-right">
-                    <div className="text-[10px] uppercase font-mono text-slate-500 flex items-center gap-1">
-                      <span>Dernière mesure</span>
-                      <HelpTooltip
-                        title="Débit de dose gamma"
-                        content="Exprimé en nSv/h (nanosieverts/h). Représente le champ ambiant continu à 1 mètre du sol. Bruit de fond nominal en France : 70 à 150 nSv/h."
-                      />
+                <div className="flex items-center justify-between md:justify-end gap-4">
+                  <div className="text-left md:text-right space-y-1">
+                    <div className="text-xs text-[var(--rf-app-muted)]">Dernière valeur relevée</div>
+                    <div className="text-3xl font-bold tabular-data text-[var(--rf-app-text)]">
+                      {nearestMeas.value !== undefined && nearestMeas.value !== null
+                        ? safeFormatNumber(nearestMeas.value, nearestMeas.value < 1 ? 2 : 1)
+                        : '—'}{' '}
+                      <span className="text-sm font-medium text-[var(--rf-app-muted)]">
+                        {nearestMeas.unit || nearestStation.unit || 'nSv/h'}
+                      </span>
                     </div>
-                    <div className="text-2xl md:text-3xl font-mono font-bold text-amber-400">
-                      {safeFormatNumber(nearestMeas.value, nearestMeas.value < 1 ? 2 : 1)}{' '}
-                      <span className="text-sm font-normal text-slate-400">{nearestMeas.unit || 'nSv/h'}</span>
-                    </div>
-
-                    <div className="mt-1.5">
-                      <QualityBadge
-                        measuredAt={nearestMeas.measured_at}
-                        qualityStatus={nearestMeas.quality_status}
-                        sourceCode={nearestStation.source_code}
-                        measurementType={nearestStation.measurement_type}
-                        dataNature={nearestMeas.data_nature || nearestStation.data_nature}
-                        variant="full"
-                      />
-                    </div>
+                    <QualityBadge
+                      measuredAt={nearestMeas.measured_at}
+                      qualityStatus={nearestMeas.quality_status}
+                      sourceCode={nearestStation.source_code}
+                      measurementType={nearestStation.measurement_type}
+                      dataNature={nearestNature}
+                      variant="full"
+                      align="right"
+                    />
                   </div>
+
                   <button
+                    type="button"
                     onClick={() => onSelectStation(nearestStation.id)}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500 text-slate-950 hover:bg-amber-400 transition shadow shrink-0"
-                    title="Consulter l'historique de cette station"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] transition shrink-0 cursor-pointer"
+                    title="Consulter la fiche complète de cette station"
+                    aria-label="Consulter la fiche complète de cette station"
                   >
                     <ArrowRight className="w-5 h-5" />
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 flex items-center justify-between p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
-                <p className="text-xs text-slate-400">
-                  Activez la géolocalisation pour afficher automatiquement la balise de surveillance la plus proche de vous.
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)]">
+                <p className="text-xs text-[var(--rf-app-text-secondary)]">
+                  Activez la géolocalisation pour identifier automatiquement la station la plus proche de votre position.
                 </p>
                 <button
+                  type="button"
                   onClick={onRequestGeolocation}
-                  className="shrink-0 ml-4 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 px-3 py-1.5 text-xs font-semibold hover:bg-sky-500/30 transition"
+                  className="shrink-0 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
                 >
                   Localiser
                 </button>
               </div>
             )}
-          </div>
+          </Card>
 
-          {/* Vue nationale Card */}
-          <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 shadow-lg flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-emerald-400" />
-                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-white">
-                    Vue nationale
-                  </h3>
-                  <HelpTooltip
-                    title="Supervision télémétrique nationale"
-                    position="bottom"
-                    align="start"
-                    content="Synthèse opérationnelle en direct : dénombrement des balises Téléray opérationnelles, statut des flux entrants et calcul du taux de disponibilité global des sondes institutionnelles."
-                  />
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-800 text-emerald-300 font-bold">
-                  En direct
-                </span>
-              </div>
-
-              <div className="mt-3.5 space-y-2.5 text-xs font-mono">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Stations connues :</span>
-                  <span className="font-bold text-white text-sm">{stations.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-emerald-400">Transmettent :</span>
-                  <span className="font-bold text-emerald-400 text-sm">
-                    {nationalStats.availableCount}
-                    <span className="text-[10px] text-slate-400 font-normal ml-1">
-                      ({stations.length > 0 ? Math.round((nationalStats.availableCount / stations.length) * 100) : 99}%)
-                    </span>
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Dernière synchro :</span>
-                  <span className="font-bold text-amber-300">{nationalStats.lastSyncTime}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Sources indisponibles :</span>
-                  <span className="font-bold text-emerald-400">0 / 6</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-2.5 border-t border-slate-800/80 text-[10px] text-slate-400 font-mono flex items-center justify-between">
-              <span>Flux d'acquisition :</span>
-              <span className="text-emerald-400 font-bold">
-                {stations.length > 0 ? Math.round((nationalStats.availableCount / stations.length) * 100) : 99}% opérationnel
-              </span>
-            </div>
-
-            <button
-              onClick={() => onTabChange('health')}
-              className="mt-3 w-full py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-xs font-mono font-semibold text-emerald-300 hover:text-white transition flex items-center justify-between group"
-            >
-              <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Supervision & santé du réseau</span>
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition group-hover:translate-x-0.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* ⭐ Mes stations surveillées (Favoris avec actualisation rapide au démarrage) */}
-        <div className="mt-6">
+          {/* Favorite Stations Section */}
           <FavoriteStationsSection
             favoriteIds={favoriteIds}
             favoritesData={favoritesData}
@@ -406,285 +742,224 @@ export const HomePage: React.FC<HomePageProps> = ({
             fastRefreshDuration={fastRefreshDuration ?? null}
             lastRefreshedAt={lastFavoritesRefresh ?? null}
           />
-        </div>
 
-        {/* Distribution des mesures (Rayonnement ambiant gamma en nSv/h) */}
-        <div className="mt-5">
-          <NationalDistributionCard stations={stations} />
-        </div>
+          {/* Quick Links Grid */}
+          <section className="space-y-3">
+            <SectionHeader
+              title="Accès rapide aux modules"
+              subtitle="Naviguez vers la carte, l’annuaire des stations, les comparaisons ou les journaux de fiabilité."
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {quickModules.map(mod => (
+                <button
+                  key={mod.tab}
+                  type="button"
+                  onClick={() => onTabChange(mod.tab)}
+                  className="group flex items-start justify-between gap-3 rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] hover:border-[#287CA5] p-4 text-left transition cursor-pointer shadow-xs"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--rf-status-info-bg)] text-[var(--rf-status-info-text)] border border-[var(--rf-status-info-border)]">
+                      {mod.icon}
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-[var(--rf-app-text)] group-hover:text-[#174A68] dark:group-hover:text-[#62B8E4] transition">
+                        {mod.title}
+                      </div>
+                      <div className="text-xs text-[var(--rf-app-muted)] mt-0.5">{mod.subtitle}</div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--rf-app-muted)] group-hover:translate-x-0.5 transition shrink-0 mt-1" />
+                </button>
+              ))}
+            </div>
+          </section>
 
-        {/* Quick Action Navigation Grid */}
-        <div className="mt-6 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-mono font-bold text-slate-300 uppercase tracking-wide">
-              <Radio className="w-4 h-4 text-amber-400" />
-              <span>Accès rapide aux modules & vecteurs</span>
-              <HelpTooltip
-                title="Raccourcis modules & matrices physiques"
-                position="bottom"
-                align="start"
-                content="Navigation directe vers les outils spécialisés de l'application : Cartographie nationale, Répertoire des balises, Surveillance des aérosols atmosphériques (OPERA-Air en Bq/m³), Surveillance fluviale (HydroTéléray en Bq/L), Fiches méthodologiques des 7 vecteurs, Registre officiel des alertes INES, Comparateur territorial et Supervision télémétrique."
+          {/* 6 Pedagogical Cards */}
+          <section className="space-y-3">
+            <SectionHeader
+              title="Comprendre en 2 minutes"
+              subtitle="Repères essentiels pour lire une mesure sans jargon inutile."
+              icon={<BookOpen className="w-4 h-4" />}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {pedagogicalCards.map(card => (
+                <Card key={card.title} padding="sm" className="flex flex-col justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      {card.icon}
+                      <h3 className="text-sm font-bold text-[var(--rf-app-text)]">{card.title}</h3>
+                    </div>
+                    <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                      {card.body}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onTabChange(card.tab)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline w-fit cursor-pointer"
+                  >
+                    <span>En savoir plus</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </Card>
+              ))}
+            </div>
+          </section>
+
+          {/* Level 2: Scientific Panels & Multi-Vector Exploration */}
+          <ScientificDisclosure
+            title="Analyse scientifique détaillée et filtres par milieu"
+            subtitle="Distribution statistique nationale, sélecteur Air / Eau / Sol, OPERA-Air, HydroTéléray et chaîne d'audit"
+            defaultOpen={false}
+          >
+            <div className="space-y-5">
+              {/* 3-step audit timestamps */}
+              {auditTimestamps && (
+                <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-4 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--rf-app-text)]">
+                      Chaîne d’horodatage de la dernière récupération
+                    </span>
+                    <span className="text-[11px] text-[var(--rf-app-muted)]">
+                      {isCached ? 'Cache local (IndexedDB)' : 'Flux réseau serveur'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="flex items-center gap-2 bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-3 py-2 rounded-xl">
+                      <Radio className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">Mesure capteur</div>
+                        <div className="font-semibold tabular-data text-[var(--rf-app-text)]">
+                          {safeFormatTime(auditTimestamps.data_timestamp)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-3 py-2 rounded-xl">
+                      <Server className="w-4 h-4 text-[#16A6A0] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">Récupération serveur</div>
+                        <div className="font-semibold tabular-data text-[var(--rf-app-text)]">
+                          {safeFormatTime(auditTimestamps.server_timestamp)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-3 py-2 rounded-xl">
+                      <Database className="w-4 h-4 text-[var(--rf-status-ok-text)] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-[var(--rf-app-muted)]">Écriture cache</div>
+                        <div className="font-semibold tabular-data text-[var(--rf-app-text)]">
+                          {safeFormatTime(auditTimestamps.cache_timestamp)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <NationalDistributionCard stations={stations} />
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[var(--rf-app-text)]">
+                    Schéma multi-environnement (Air / Eau / Sol / Citoyen)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTree(prev => !prev)}
+                    className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)] transition cursor-pointer"
+                  >
+                    {showTree ? 'Masquer le schéma' : 'Afficher le schéma'}
+                  </button>
+                </div>
+                {showTree && (
+                  <MultiEnvironmentTree
+                    selectedMode={observationMode}
+                    onSelectMode={setObservationMode}
+                    counts={counts}
+                  />
+                )}
+              </div>
+
+              <ObservationModeSelector
+                selectedMode={observationMode}
+                onSelectMode={setObservationMode}
+                selectedRadionuclide={selectedNuclide}
+                onSelectRadionuclide={setSelectedNuclide}
+                selectedAerosolUnit={aerosolUnit}
+                onSelectAerosolUnit={setAerosolUnit}
+                counts={counts}
               />
-            </div>
-            <span className="text-[11px] font-mono text-slate-500 hidden sm:inline">
-              Sélection rapide
-            </span>
-          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          <button
-            onClick={() => onTabChange('map')}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 hover:bg-slate-800/80 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
-              <Map className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-white group-hover:text-amber-300 transition">
-              Carte
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Explorer les balises
-            </div>
-          </button>
+              {(observationMode === 'ATMOSPHERIC_AEROSOLS' || observationMode === 'ALL') && (
+                <OperaAirPanel
+                  stations={stations}
+                  onSelectStation={onSelectStation}
+                  selectedAerosolUnit={aerosolUnit}
+                />
+              )}
 
-          <button
-            onClick={() => onTabChange('stations')}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-sky-500/50 hover:bg-slate-800/80 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-400 group-hover:bg-sky-500 group-hover:text-slate-950 transition">
-              <Radio className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-white group-hover:text-sky-300 transition">
-              Stations
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              {stations.length} répertoriées
-            </div>
-          </button>
+              {(observationMode === 'WATER_RADIOACTIVITY' || observationMode === 'ALL') && (
+                <HydrotelerayPanel stations={stations} onSelectStation={onSelectStation} />
+              )}
 
-          <button
-            onClick={() => {
-              setObservationMode('ATMOSPHERIC_AEROSOLS');
-            }}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-teal-950/40 border border-teal-800/60 hover:border-teal-400/80 hover:bg-teal-900/40 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/20 text-teal-300 group-hover:bg-teal-500 group-hover:text-slate-950 transition">
-              <Wind className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-teal-300 group-hover:text-teal-200 transition">
-              OPERA-Air
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Aérosols (Bq/m³)
-            </div>
-          </button>
+              {/* 3 Network Pillars */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Card padding="sm" className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--rf-status-ok-text)]">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Pôle institutionnel</span>
+                  </div>
+                  <div className="text-xl font-bold tabular-data text-[var(--rf-app-text)]">
+                    {
+                      stations.filter(
+                        s =>
+                          s.source_code === 'TELERAY' ||
+                          s.source_code === 'OPERA_AIR' ||
+                          s.source_code === 'HYDROTELERAY'
+                      ).length
+                    }{' '}
+                    stations répertoriées
+                  </div>
+                  <p className="text-xs text-[var(--rf-app-text-secondary)]">
+                    Réseaux ASNR / IRSN : Téléray (nSv/h), OPERA-Air (µBq/m³) et HydroTéléray (Bq/L).
+                  </p>
+                </Card>
 
-          <button
-            onClick={() => {
-              setObservationMode('WATER_RADIOACTIVITY');
-            }}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-cyan-950/40 border border-cyan-800/60 hover:border-cyan-400/80 hover:bg-cyan-900/40 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300 group-hover:bg-cyan-500 group-hover:text-slate-950 transition">
-              <Droplets className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-cyan-300 group-hover:text-cyan-200 transition">
-              HydroTéléray
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Eaux fluviales (Bq/L)
-            </div>
-          </button>
+                <Card padding="sm" className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#174A68] dark:text-[#62B8E4]">
+                    <Cpu className="w-4 h-4" />
+                    <span>Pôle participatif</span>
+                  </div>
+                  <div className="text-xl font-bold tabular-data text-[var(--rf-app-text)]">
+                    {stations.filter(s => s.source_code === 'OPENRADIATION').length} mesures / capteurs
+                  </div>
+                  <p className="text-xs text-[var(--rf-app-text-secondary)]">
+                    OpenRadiation (IRSN, Sorbonne Université, ANCCLI), capteurs citoyens normalisés.
+                  </p>
+                </Card>
 
-          <button
-            onClick={() => onTabChange('types')}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-teal-500/50 hover:bg-slate-800/80 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10 text-teal-400 group-hover:bg-teal-500 group-hover:text-slate-950 transition">
-              <Layers className="w-5 h-5" />
+                <Card padding="sm" className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#16A6A0]">
+                    <Radio className="w-4 h-4" />
+                    <span>Pôle international</span>
+                  </div>
+                  <div className="text-xl font-bold tabular-data text-[var(--rf-app-text)]">
+                    {
+                      stations.filter(
+                        s => s.source_code === 'EURDEP' || s.source_code === 'SAFECAST'
+                      ).length
+                    }{' '}
+                    stations transfrontalières
+                  </div>
+                  <p className="text-xs text-[var(--rf-app-text-secondary)]">
+                    EURDEP (Commission Européenne — DG JRC) et données ouvertes Safecast.
+                  </p>
+                </Card>
+              </div>
             </div>
-            <div className="mt-3 text-sm font-bold text-white group-hover:text-teal-300 transition">
-              Types & Vecteurs
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Dose vs Aérosols vs Eaux
-            </div>
-          </button>
-
-          <button
-            onClick={() => onTabChange('alerts')}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-red-500/50 hover:bg-slate-800/80 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/10 text-red-400 group-hover:bg-red-500 group-hover:text-slate-950 transition">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-white group-hover:text-red-300 transition">
-              Alertes
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Crise & Vigilance
-            </div>
-          </button>
-
-          <button
-            onClick={() => onTabChange('compare')}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-amber-950/30 border border-amber-800/60 hover:border-amber-400/80 hover:bg-amber-900/40 transition text-left shadow"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
-              <GitCompare className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-amber-300 group-hover:text-amber-200 transition">
-              Comparer
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Paris vs Limoges vs Lyon...
-            </div>
-          </button>
-
-          <button
-            onClick={() => onTabChange('health')}
-            className="group flex flex-col items-start p-4 rounded-2xl bg-emerald-950/30 border border-emerald-800/60 hover:border-emerald-400/80 hover:bg-emerald-900/40 transition text-left shadow col-span-2 sm:col-span-1"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-              <Activity className="w-5 h-5" />
-            </div>
-            <div className="mt-3 text-sm font-bold text-emerald-300 group-hover:text-emerald-200 transition">
-              Santé réseau
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              Supervision Téléray
-            </div>
-          </button>
-        </div>
-      </div>
-    </section>
-
-      {/* Multi-Environment Interactive Architecture Tree Toggle */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-400">
-            <Layers className="w-4 h-4" />
-            <span>ARCHITECTURE MULTI-ENVIRONNEMENT DE RADIATOR</span>
-            <HelpTooltip
-              title="Surveillance multi-milieux des écosystèmes"
-              position="bottom"
-              align="start"
-              content="Schéma systémique illustrant la complémentarité des 4 vecteurs environnementaux surveillés : l'air atmosphérique (aérosols), l'eau fluviale (cours d'eau), le sol tellurique (débit gamma) et les données participatives citoyennes."
-            />
-          </div>
-
-          <button
-            onClick={() => setShowTree(!showTree)}
-            className="flex items-center gap-1.5 text-xs font-mono text-slate-300 hover:text-white bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-xl transition"
-          >
-            <span>{showTree ? 'Masquer le schéma' : 'Afficher le schéma Air / Eau / Sol'}</span>
-            {showTree ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-
-        {showTree && (
-          <MultiEnvironmentTree
-            selectedMode={observationMode}
-            onSelectMode={setObservationMode}
-            counts={counts}
-          />
-        )}
-      </div>
-
-      {/* ☢️ Primary Observation Mode Selector: "Que souhaitez-vous observer ?" */}
-      <ObservationModeSelector
-        selectedMode={observationMode}
-        onSelectMode={setObservationMode}
-        selectedRadionuclide={selectedNuclide}
-        onSelectRadionuclide={setSelectedNuclide}
-        selectedAerosolUnit={aerosolUnit}
-        onSelectAerosolUnit={setAerosolUnit}
-        counts={counts}
-      />
-
-      {/* Dedicated OPERA-Air Panel (when in aerosols mode or default) */}
-      {(observationMode === 'ATMOSPHERIC_AEROSOLS' || observationMode === 'ALL') && (
-        <OperaAirPanel
-          stations={stations}
-          onSelectStation={onSelectStation}
-          selectedAerosolUnit={aerosolUnit}
-        />
+          </ScientificDisclosure>
+        </>
       )}
-
-      {/* Dedicated HydroTéléray Panel (when in water mode or all) */}
-      {(observationMode === 'WATER_RADIOACTIVITY' || observationMode === 'ALL') && (
-        <HydrotelerayPanel
-          stations={stations}
-          onSelectStation={onSelectStation}
-        />
-      )}
-
-      {/* Network Overview Cards: The 3 Pillars Architecture */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-emerald-800/60 bg-emerald-950/20 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400 font-mono">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>🟢 Pôle Institutionnel</span>
-            </div>
-            <HelpTooltip
-              title="Pôle Institutionnel d'État"
-              position="top"
-              align="end"
-              content="Réseaux officiels exploités par l'Autorité de Sûreté Nucléaire et de Radioprotection (ASNR / IRSN). Comprend Téléray (débit gamma ambiant), OPERA-Air (aérosols en Bq/m³) et HydroTéléray (cours d'eau). Données certifiées à valeur juridique et réglementaire."
-            />
-          </div>
-          <div className="mt-2 text-2xl font-mono font-bold text-white">
-            {stations.filter(s => s.source_code === 'TELERAY' || s.source_code === 'OPERA_AIR' || s.source_code === 'HYDROTELERAY').length} stations d'État
-          </div>
-          <p className="mt-1 text-xs text-slate-300">
-            <strong>ASNR / IRSN</strong> : Réseau multi-vecteurs combinant <strong>Téléray</strong> (débit gamma en nSv/h), <strong>OPERA-Air</strong> (aérosols en Bq/m³) et <strong>HydroTéléray</strong> (eaux en Bq/L).
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-purple-800/60 bg-purple-950/20 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-purple-400 font-mono">
-              <span className="w-2 h-2 rounded-full bg-purple-400" />
-              <span>🟣 Pôle Participatif</span>
-            </div>
-            <HelpTooltip
-              title="Pôle Participatif Citoyen"
-              position="top"
-              align="end"
-              content="Données issues de la communauté OpenRadiation (partenariat IRSN, Sorbonne Université, ANCCLI, FabLabs). Capteurs fixes et mobiles déployés par des citoyens formés, étalonnés et normalisés en temps réel."
-            />
-          </div>
-          <div className="mt-2 text-2xl font-mono font-bold text-white">
-            {stations.filter(s => s.source_code === 'OPENRADIATION').length} capteurs citoyens
-          </div>
-          <p className="mt-1 text-xs text-slate-300">
-            <strong>OpenRadiation</strong> : Sciences citoyennes en direct (IRSN, Sorbonne, ANCCLI), mesures en µSv/h normalisées.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-sky-800/60 bg-sky-950/20 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-400 font-mono">
-              <span className="w-2 h-2 rounded-full bg-sky-400" />
-              <span>🔵 Pôle International</span>
-            </div>
-            <HelpTooltip
-              title="Pôle International & Transfrontalier"
-              position="top"
-              align="end"
-              content="Flux transfrontaliers EURDEP gérés par le Joint Research Centre (JRC) de la Commission Européenne (Allemagne, Suisse, Belgique, Espagne, Italie) et réseau mondial de capteurs indépendants Safecast."
-            />
-          </div>
-          <div className="mt-2 text-2xl font-mono font-bold text-white">
-            {stations.filter(s => s.source_code === 'EURDEP' || s.source_code === 'SAFECAST').length} stations transfrontalières
-          </div>
-          <p className="mt-1 text-xs text-slate-300">
-            <strong>EURDEP (JRC UE) & Safecast</strong> : Surveillance transfrontalière européenne et open data mondiale.
-          </p>
-        </div>
-      </section>
     </div>
   );
 };
-

@@ -37,7 +37,6 @@ export function getStaleThresholdHours(sourceCode?: string, measurementType?: st
     return 24; // 24 heures
   }
   // Téléray & EURDEP : réseau de télémesure gamma à haute fréquence (transmission horaire/infra-horaire)
-  // Téléray est considéré ancien au-delà de 2 heures
   return 2;
 }
 
@@ -56,13 +55,13 @@ export function evaluateMeasurementQuality(
       status: 'MISSING',
       isStale: true,
       relativeTime: 'Donnée non reçue',
-      shortLabel: 'Manquante',
-      badgeLabel: '⚪ Donnée manquante',
+      shortLabel: 'Indisponible',
+      badgeLabel: 'Donnée manquante',
       dotColor: 'bg-slate-400',
-      badgeBg: 'bg-slate-900/80',
-      badgeBorder: 'border-slate-700',
-      textColor: 'text-slate-300',
-      description: 'Aucune télémesure récente n a été transmise par cette station.',
+      badgeBg: 'bg-slate-100 dark:bg-slate-800/80',
+      badgeBorder: 'border-slate-300 dark:border-slate-600',
+      textColor: 'text-slate-700 dark:text-slate-200',
+      description: 'Aucune télémesure récente n’a été transmise par cette station.',
       diffMinutes: 999999,
       diffHours: 99999,
     };
@@ -74,12 +73,13 @@ export function evaluateMeasurementQuality(
       isStale: false,
       relativeTime: 'Mesure rejetée',
       shortLabel: 'Invalide',
-      badgeLabel: '❌ Mesure invalide',
+      badgeLabel: 'Mesure invalide',
       dotColor: 'bg-red-500',
-      badgeBg: 'bg-red-950/80',
-      badgeBorder: 'border-red-600/60',
-      textColor: 'text-red-300',
-      description: 'Mesure rejetée par le contrôle qualité automatisé (erreur matérielle, valeur négative ou hors plage physique).',
+      badgeBg: 'bg-red-50 dark:bg-red-950/60',
+      badgeBorder: 'border-red-300 dark:border-red-700/60',
+      textColor: 'text-red-800 dark:text-red-200',
+      description:
+        'Mesure rejetée par le contrôle qualité automatisé (erreur matérielle, valeur négative ou hors plage physique).',
       diffMinutes: 0,
       diffHours: 0,
     };
@@ -90,13 +90,14 @@ export function evaluateMeasurementQuality(
       status: 'SUSPECT',
       isStale: false,
       relativeTime: 'Contrôle requis',
-      shortLabel: 'Suspecte',
-      badgeLabel: '🟡 Donnée suspecte',
-      dotColor: 'bg-amber-400',
-      badgeBg: 'bg-amber-950/80',
-      badgeBorder: 'border-amber-600/60',
-      textColor: 'text-amber-300',
-      description: 'Mesure atypique présentant un écart statistique important par rapport au bruit de fond habituel.',
+      shortLabel: 'À vérifier',
+      badgeLabel: 'Donnée à vérifier',
+      dotColor: 'bg-amber-500',
+      badgeBg: 'bg-amber-50 dark:bg-amber-950/60',
+      badgeBorder: 'border-amber-300 dark:border-amber-700/60',
+      textColor: 'text-amber-900 dark:text-amber-200',
+      description:
+        'Mesure atypique présentant un écart statistique important par rapport au bruit de fond habituel.',
       diffMinutes: 0,
       diffHours: 0,
     };
@@ -112,7 +113,6 @@ export function evaluateMeasurementQuality(
   const staleThreshold = getStaleThresholdHours(sourceCode, measurementType);
   const isStale = diffHours >= staleThreshold || rawQualityStatus === 'STALE';
 
-  // Formatage relatif naturel en français
   let relativeTime = '';
   if (isStale) {
     if (diffHours < 24) {
@@ -124,7 +124,7 @@ export function evaluateMeasurementQuality(
     }
   } else {
     if (diffMinutes < 1) {
-      relativeTime = 'Mesurée à l instant';
+      relativeTime = 'Mesurée à l’instant';
     } else if (diffMinutes < 60) {
       relativeTime = `Mesurée il y a ${diffMinutes} minute${diffMinutes > 1 ? 's' : ''}`;
     } else {
@@ -138,12 +138,12 @@ export function evaluateMeasurementQuality(
       isStale: true,
       relativeTime,
       shortLabel: 'Mesure ancienne',
-      badgeLabel: '🟠 Mesure ancienne',
+      badgeLabel: 'Mesure ancienne',
       dotColor: 'bg-amber-500',
-      badgeBg: 'bg-amber-950/70',
-      badgeBorder: 'border-amber-600/50',
-      textColor: 'text-amber-300',
-      description: `Aucune transmission récente depuis plus de ${staleThreshold}h (délai de rafraîchissement normal dépassé pour ${sourceCode || 'ce réseau'}).`,
+      badgeBg: 'bg-amber-50 dark:bg-amber-950/55',
+      badgeBorder: 'border-amber-300 dark:border-amber-700/60',
+      textColor: 'text-amber-900 dark:text-amber-200',
+      description: `Aucune transmission récente depuis plus de ${staleThreshold} h (délai normal dépassé pour ${sourceCode || 'ce réseau'}).`,
       diffMinutes,
       diffHours,
     };
@@ -153,12 +153,12 @@ export function evaluateMeasurementQuality(
     status: 'VALID',
     isStale: false,
     relativeTime,
-    shortLabel: 'Valide',
-    badgeLabel: '🟢 Mesure valide',
-    dotColor: 'bg-emerald-400',
-    badgeBg: 'bg-emerald-950/80',
-    badgeBorder: 'border-emerald-500/40',
-    textColor: 'text-emerald-300',
+    shortLabel: 'Récente',
+    badgeLabel: 'Mesure valide',
+    dotColor: 'bg-emerald-500',
+    badgeBg: 'bg-emerald-50 dark:bg-emerald-950/55',
+    badgeBorder: 'border-emerald-300 dark:border-emerald-700/60',
+    textColor: 'text-emerald-900 dark:text-emerald-200',
     description: 'Télémesure récente validée conforme aux protocoles métrologiques.',
     diffMinutes,
     diffHours,

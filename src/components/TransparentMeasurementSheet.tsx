@@ -4,17 +4,19 @@ import {
   Radio,
   Server,
   Database,
-  Layers,
-  Clock,
-  ExternalLink,
-  HelpCircle,
   AlertTriangle,
+  ArrowRight,
+  Clock,
+  CheckCircle2,
+  FlaskConical,
+  MinusCircle,
 } from 'lucide-react';
 import type { Station, LatestMeasurement, Measurement } from '../types/radiation';
 import { DataNatureBadge } from './DataNatureBadge';
 import { safeFormatTime, safeFormatDate } from '../utils/dateUtils';
 import { getStaleThresholdHours } from '../utils/quality';
 import { HelpTooltip } from './HelpTooltip';
+import { Card } from './ui/primitives';
 
 interface TransparentMeasurementSheetProps {
   station: Station;
@@ -30,82 +32,99 @@ export const TransparentMeasurementSheet: React.FC<TransparentMeasurementSheetPr
   onNavigateToMethodology,
 }) => {
   const meas = measurement || station.latest_measurement;
-  
-  // Timestamps
-  const measuredTime = meas?.measured_at || (meas as any)?.data_timestamp || (station.latest_measurement?.measured_at);
-  const fetchedTime = (meas as any)?.server_timestamp || (meas as any)?.received_at || (meas as any)?.fetched_at;
-  const cachedTime = (meas as any)?.cache_timestamp;
+  const measAny = meas as Record<string, unknown> | undefined;
+
+  const measuredTime =
+    meas?.measured_at ||
+    (measAny?.data_timestamp as string | undefined) ||
+    station.latest_measurement?.measured_at;
+  const fetchedTime =
+    (measAny?.server_timestamp as string | undefined) ||
+    (measAny?.received_at as string | undefined) ||
+    (measAny?.fetched_at as string | undefined);
+  const cachedTime = measAny?.cache_timestamp as string | undefined;
   const measuredDate = safeFormatDate(measuredTime, undefined, 'Date non renseignée');
 
-  // Values and Units
-  const rawValue = (meas as any)?.raw_value ?? meas?.value;
-  const rawUnit = (meas as any)?.raw_unit ?? meas?.unit ?? station.unit ?? 'nSv/h';
+  const rawValue = (measAny?.raw_value as number | undefined) ?? meas?.value;
+  const rawUnit = (measAny?.raw_unit as string | undefined) ?? meas?.unit ?? station.unit ?? 'nSv/h';
   const normalizedValue = meas?.value;
-  const normalizedUnit = meas?.unit ?? 'nSv/h';
+  const normalizedUnit = meas?.unit ?? station.unit ?? 'nSv/h';
 
-  // Source & Type
-  const sourceName = station.source_name || station.source_code || 'Téléray / ASNR';
-  const measurementType = station.measurement_type || (meas as any)?.measurement_type || 'AMBIENT_GAMMA_DOSE_RATE';
+  const sourceName = station.source_name || station.source_code || 'Source non précisée';
+  const measurementType =
+    station.measurement_type ||
+    (measAny?.measurement_type as string | undefined) ||
+    'AMBIENT_GAMMA_DOSE_RATE';
+
+  const validationStatus =
+    (measAny?.validation_status as string | undefined) ?? station.validation_status;
 
   const measurementTypeLabels: Record<string, { label: string; matrix: string }> = {
     AMBIENT_GAMMA_DOSE_RATE: {
-      label: "Débit d'équivalent de dose ambiant H*(10)",
+      label: 'Débit d’équivalent de dose ambiant H*(10)',
       matrix: 'Air ambiant extérieur à 1 m du sol',
     },
     ATMOSPHERIC_AEROSOLS: {
-      label: 'Aérosols atmosphériques (Particules en suspension)',
-      matrix: 'Filtres aérosols à très grand débit (700 m³/h)',
+      label: 'Activité des aérosols atmosphériques',
+      matrix: 'Filtres aérosols à grand débit',
+    },
+    WATER_RADIOACTIVITY: {
+      label: 'Surveillance radiologique des eaux de surface',
+      matrix: 'Eaux fluviales en aval d’installations',
     },
     WATER_TRITIUM: {
       label: 'Activité volumique en Tritium (³H)',
-      matrix: 'Eaux fluviales en aval des CNPE',
+      matrix: 'Eaux fluviales',
     },
     RADIONUCLIDE_CONCENTRATION: {
       label: 'Concentration en radionucléides spécifiques',
-      matrix: 'Spectrométrie gamma HPGe',
+      matrix: 'Spectrométrie gamma',
     },
   };
 
   const typeInfo = measurementTypeLabels[measurementType] || {
     label: measurementType,
-    matrix: 'Environnement',
+    matrix: 'Milieu environnemental',
   };
 
-  // Status (LIVE, CACHED, DEMO, UNAVAILABLE)
-  const dataNature = (meas as any)?.data_nature || station.data_nature || (station.is_simulated ? 'DEMO' : 'LIVE');
-  const isSimulated = (meas as any)?.is_simulated || station.is_simulated || dataNature === 'DEMO';
-  // Staleness evaluation (Requirement 3: Distinguish measured_at from sync time and flag 'mesure ancienne')
+  const dataNature =
+    (measAny?.data_nature as string | undefined) ||
+    station.data_nature ||
+    (station.is_simulated ? 'DEMO' : 'LIVE');
+  const isSimulated = Boolean(measAny?.is_simulated || station.is_simulated || dataNature === 'DEMO');
+
   const staleThreshold = getStaleThresholdHours(station.source_code, measurementType);
   const measuredTimestamp = measuredTime ? new Date(measuredTime).getTime() : 0;
   const ageMs = measuredTimestamp > 0 ? Math.max(0, Date.now() - measuredTimestamp) : 0;
   const ageHours = ageMs / 3600000;
-  const isStale = Boolean((meas as any)?.is_stale || (meas as any)?.quality_status === 'STALE' || (measuredTimestamp > 0 && ageHours >= staleThreshold));
+  const isStale = Boolean(
+    measAny?.is_stale ||
+      meas?.quality_status === 'STALE' ||
+      (measuredTimestamp > 0 && ageHours >= staleThreshold)
+  );
 
   return (
-    <div className={`rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl space-y-4 ${className}`}>
-      {/* Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+    <Card className={`space-y-4 ${className}`}>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3.5">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] flex items-center justify-center text-[#174A68] dark:text-[#62B8E4] shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold font-mono uppercase tracking-wide text-white">
-                Fiche de mesure transparente
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-[var(--rf-app-text)]">
+                Fiche de traçabilité de la mesure
               </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                Traçabilité intégrale
-              </span>
               <HelpTooltip
                 title="Fiche de mesure transparente"
                 position="bottom"
                 align="start"
-                content="Pour chaque télémesure, l'application documente la source productrice, le type physique de mesure, les unités d'origine et normalisées, l'heure de détection capteur, l'heure de récupération serveur et le statut exact (réel en direct, mis en cache ou simulé)."
+                content="Chaque valeur affiche sa source productrice, la grandeur physique mesurée, les unités d’origine et normalisée, ainsi que les trois horodatages distincts : mesure capteur, réception serveur et mise en cache locale."
               />
             </div>
-            <p className="text-[11px] text-slate-400">
-              Provenance, horodatages d'audit et statut de certification métrologique
+            <p className="text-xs text-[var(--rf-app-muted)] mt-0.5">
+              Provenance, horodatages distincts et statut réel de la donnée
             </p>
           </div>
         </div>
@@ -119,136 +138,177 @@ export const TransparentMeasurementSheet: React.FC<TransparentMeasurementSheetPr
         </div>
       </div>
 
-      {/* Staleness Banner: 'Mesure ancienne' warning (Requirement 3) */}
+      {/* Staleness Banner */}
       {isStale && (
-        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/50 text-amber-200 text-xs font-mono shadow-md animate-in fade-in">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div
+          style={{
+            backgroundColor: 'var(--rf-status-warn-bg)',
+            borderColor: 'var(--rf-status-warn-border)',
+            color: 'var(--rf-status-warn-text)',
+          }}
+          className="flex items-start gap-3 p-3.5 rounded-xl border text-xs"
+        >
+          <Clock className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold text-[10px] border border-amber-500/40 uppercase">
-                Mesure ancienne
-              </span>
-              <span className="font-bold text-white">Télémesure non rafraîchie</span>
-            </div>
-            <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
-              <strong>Attention métrologique :</strong> Ne confondez pas une synchronisation récente avec une mesure récente.
-              L'application a bien vérifié la liaison serveur, mais le capteur physique n'a pas transmis de nouveau relevé récent.
-              La donnée affichée est conservée pour information historique.
+            <div className="font-bold text-sm">Mesure ancienne — relevé non récent</div>
+            <p className="opacity-90 leading-relaxed">
+              Une synchronisation récente ne signifie pas une mesure récente : la balise n’a pas transmis de nouveau relevé dans le délai attendu ({staleThreshold} h). La valeur reste affichée pour information historique.
             </p>
           </div>
         </div>
       )}
 
-      {/* Main 6-parameter Grid (Feature 2 & 3 user requirements) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs font-mono">
+      {/* 6-cell structured grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {/* 1. Source */}
-        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-sans">
+        <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] space-y-1">
+          <span className="text-xs font-medium text-[var(--rf-app-muted)] block">
             1. Source productrice
           </span>
-          <div className="font-bold text-slate-100 flex items-center gap-1.5">
-            <span>{sourceName}</span>
-          </div>
-          <div className="text-[10px] text-slate-400 font-sans">
-            {station.is_official ? 'Réseau certifié d\'État' : 'Science participative citoyenne'}
+          <div className="text-sm font-bold text-[var(--rf-app-text)]">{sourceName}</div>
+          <div className="text-xs text-[var(--rf-app-text-secondary)]">
+            {station.is_official ? 'Réseau institutionnel' : 'Réseau citoyen / collaboratif'}
           </div>
         </div>
 
-        {/* 2. Type de mesure */}
-        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-sans">
-            2. Type de mesure & matrice
+        {/* 2. Type */}
+        <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] space-y-1">
+          <span className="text-xs font-medium text-[var(--rf-app-muted)] block">
+            2. Type de mesure
           </span>
-          <div className="font-bold text-amber-300 truncate" title={typeInfo.label}>
+          <div className="text-sm font-bold text-[var(--rf-app-text)] truncate" title={typeInfo.label}>
             {typeInfo.label}
           </div>
-          <div className="text-[10px] text-slate-400 font-sans truncate">
+          <div className="text-xs text-[var(--rf-app-text-secondary)] truncate">
             {typeInfo.matrix}
           </div>
         </div>
 
-        {/* 3. Unité (Originale & Normalisée) */}
-        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-sans">
-            3. Unité & Valeur
+        {/* 3. Unit & Value */}
+        <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] space-y-1">
+          <span className="text-xs font-medium text-[var(--rf-app-muted)] block">
+            3. Valeur et unité
           </span>
-          <div className="font-bold text-white flex items-baseline gap-2">
-            <span className="text-emerald-400 text-sm">{normalizedValue !== undefined ? Number(normalizedValue).toFixed(1) : '--'}</span>
-            <span className="text-slate-300">{normalizedUnit}</span>
+          <div className="font-bold text-[var(--rf-app-text)] flex items-baseline gap-1.5 flex-wrap tabular-data">
+            <span className="text-base text-[#174A68] dark:text-[#62B8E4]">
+              {normalizedValue !== undefined ? Number(normalizedValue).toFixed(1) : '—'}
+            </span>
+            <span className="text-xs font-semibold">{normalizedUnit}</span>
             {rawUnit !== normalizedUnit && rawValue !== undefined && (
-              <span className="text-[10px] text-slate-400 font-normal">
-                (brut : {Number(rawValue).toFixed(4)} {rawUnit})
+              <span className="text-xs text-[var(--rf-app-muted)] font-normal">
+                (origine : {Number(rawValue).toFixed(4)} {rawUnit})
               </span>
             )}
           </div>
-          <div className="text-[10px] text-slate-400 font-sans">
-            Normalisation physique certifiée
+          <div className="text-xs text-[var(--rf-app-text-secondary)]">
+            Unité normalisée pour comparaison
           </div>
         </div>
 
-        {/* 4. Heure de mesure (Capteur physique) */}
-        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-sans flex items-center justify-between">
-            <span>4. Heure de mesure physique</span>
-            <Radio className="w-3 h-3 text-amber-400" />
+        {/* 4. Measured at */}
+        <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] space-y-1">
+          <span className="text-xs font-medium text-[var(--rf-app-muted)] flex items-center justify-between">
+            <span>4. Heure de mesure (capteur)</span>
+            <Radio className="w-3.5 h-3.5 text-[#174A68] dark:text-[#62B8E4]" />
           </span>
-          <div className="font-bold text-white flex items-center gap-1.5">
-            <span>{safeFormatTime(measuredTime, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, 'Horodatage capteur')}</span>
+          <div className="text-sm font-bold text-[var(--rf-app-text)] flex items-center gap-2 tabular-data">
+            <span>
+              {safeFormatTime(
+                measuredTime,
+                { hour: '2-digit', minute: '2-digit', second: '2-digit' },
+                'Non disponible'
+              )}
+            </span>
             {isStale && (
-              <span className="text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.2 rounded border border-amber-500/30">
-                Périmée
+              <span
+                style={{
+                  backgroundColor: 'var(--rf-status-warn-bg)',
+                  color: 'var(--rf-status-warn-text)',
+                }}
+                className="text-[11px] font-semibold px-1.5 py-0.5 rounded"
+              >
+                Ancienne
               </span>
             )}
           </div>
-          <div className="text-[10px] text-slate-400 font-sans">
-            Date relevé : {measuredDate}
+          <div className="text-xs text-[var(--rf-app-text-secondary)] tabular-data">
+            Date : {measuredDate}
           </div>
         </div>
 
-        {/* 5. Heure de réception (Serveur / Ingestion) */}
-        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-sans flex items-center justify-between">
-            <span>5. Heure de réception (Serveur)</span>
-            <Server className="w-3 h-3 text-sky-400" />
+        {/* 5. Server received */}
+        <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] space-y-1">
+          <span className="text-xs font-medium text-[var(--rf-app-muted)] flex items-center justify-between">
+            <span>5. Heure de récupération</span>
+            <Server className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4]" />
           </span>
-          <div className="font-bold text-sky-300">
-            {safeFormatTime(fetchedTime, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, 'Ingestion serveur')}
+          <div className="text-sm font-bold text-[var(--rf-app-text)] tabular-data">
+            {safeFormatTime(
+              fetchedTime,
+              { hour: '2-digit', minute: '2-digit', second: '2-digit' },
+              'Non renseignée'
+            )}
           </div>
-          <div className="text-[10px] text-slate-400 font-sans">
-            Horodatage d'arrivée sur le serveur central
+          <div className="text-xs text-[var(--rf-app-text-secondary)]">
+            Réception sur le serveur d’agrégation
           </div>
         </div>
 
-        {/* 6. Heure de mise en cache locale */}
-        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
-          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-sans flex items-center justify-between">
-            <span>6. Heure de mise en cache</span>
-            <Database className="w-3 h-3 text-emerald-400" />
+        {/* 6. Status & Local Cache */}
+        <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)]/70 border border-[var(--rf-app-border)] space-y-1">
+          <span className="text-xs font-medium text-[var(--rf-app-muted)] flex items-center justify-between">
+            <span>6. Statut et cache local</span>
+            <Database className="w-3.5 h-3.5 text-[#16A6A0]" />
           </span>
-          <div className="font-bold text-white flex items-center gap-1.5">
-            {dataNature === 'LIVE' && <span className="text-emerald-400">🟢 Réel (En direct)</span>}
-            {dataNature === 'CACHED' && <span className="text-amber-300">🟡 Mis en cache local</span>}
-            {dataNature === 'DEMO' && <span className="text-purple-400">🟣 Simulé (Démonstration)</span>}
-            {dataNature === 'UNAVAILABLE' && <span className="text-slate-400">⚪ Indisponible</span>}
+          <div className="text-sm font-bold text-[var(--rf-app-text)] flex items-center gap-1.5">
+            {dataNature === 'LIVE' && (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Donnée réelle (en direct)</span>
+              </>
+            )}
+            {dataNature === 'CACHED' && (
+              <>
+                <Database className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>Archive locale (cache)</span>
+              </>
+            )}
+            {dataNature === 'DEMO' && (
+              <>
+                <FlaskConical className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>Simulation (démo)</span>
+              </>
+            )}
+            {dataNature === 'UNAVAILABLE' && (
+              <>
+                <MinusCircle className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>Indisponible</span>
+              </>
+            )}
           </div>
-          <div className="text-[10px] text-slate-400 font-sans">
-            {cachedTime ? `Enregistré localement à ${safeFormatTime(cachedTime)}` : 'Non mis en cache persistant'}
+          <div className="text-xs text-[var(--rf-app-text-secondary)] tabular-data">
+            {cachedTime
+              ? `Mis en cache à ${safeFormatTime(cachedTime)}`
+              : 'Pas d’horodatage de cache local'}
           </div>
         </div>
       </div>
 
       {onNavigateToMethodology && (
-        <div className="pt-1 flex items-center justify-between text-xs text-slate-400">
-          <span>Pour comprendre l'explication géologique et météo de ce chiffre :</span>
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--rf-app-muted)]">
+          <span>
+            Besoin d’aide pour interpréter les unités et la variabilité naturelle ?
+          </span>
           <button
+            type="button"
             onClick={onNavigateToMethodology}
-            className="text-amber-400 hover:text-amber-300 font-mono font-semibold flex items-center gap-1 transition"
+            className="inline-flex items-center gap-1 text-[#174A68] dark:text-[#62B8E4] hover:underline font-semibold cursor-pointer"
           >
-            <span>Méthodologie détaillée</span>
-            <span>→</span>
+            <span>Consulter le guide pédagogique</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

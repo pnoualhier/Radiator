@@ -142,8 +142,14 @@ export function generateHeatmapDataUrl(
 ): string | null {
   if (typeof document === 'undefined') return null;
 
-  // Filter gamma stations with positive dose rate
+  // Filter gamma stations with positive dose rate (exclude aerosols µBq/m³ and water Bq/L)
   const gammaStations = stations
+    .filter(
+      s =>
+        (!s.measurement_type || s.measurement_type === 'AMBIENT_GAMMA_DOSE_RATE') &&
+        s.data_nature !== 'UNAVAILABLE' &&
+        s.latest_measurement?.data_nature !== 'UNAVAILABLE'
+    )
     .map(s => ({
       lat: s.latitude,
       lon: s.longitude,

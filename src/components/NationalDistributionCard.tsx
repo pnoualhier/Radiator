@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import type { Station } from '../types/radiation';
-import { BarChart3, Info, ShieldCheck, Activity, MapPin } from 'lucide-react';
+import { BarChart3, Info } from 'lucide-react';
 import { HelpTooltip } from './HelpTooltip';
+import { Card } from './ui/primitives';
 
 interface NationalDistributionCardProps {
   stations: Station[];
@@ -19,15 +20,15 @@ function quantile(sorted: number[], q: number): number {
 }
 
 export const NationalDistributionCard: React.FC<NationalDistributionCardProps> = ({ stations }) => {
-  // Extract and sort ambient gamma measurements in nSv/h
   const { quantiles, count } = useMemo(() => {
     const ambientStations = stations.filter(s => {
       const type = s.measurement_type;
       return (
-        type === 'AMBIENT_GAMMA_DOSE_RATE' ||
-        !type ||
-        s.source_code === 'TELERAY' ||
-        s.source_code === 'EURDEP'
+        (type === 'AMBIENT_GAMMA_DOSE_RATE' ||
+          !type ||
+          s.source_code === 'TELERAY' ||
+          s.source_code === 'EURDEP') &&
+        s.latest_measurement?.data_nature !== 'UNAVAILABLE'
       );
     });
 
@@ -37,21 +38,18 @@ export const NationalDistributionCard: React.FC<NationalDistributionCardProps> =
       .sort((a, b) => a - b);
 
     if (values.length === 0) {
-      return {
-        quantiles: null,
-        count: 0,
-      };
+      return { quantiles: null, count: 0 };
     }
 
     return {
       count: values.length,
       quantiles: {
         min: Math.round(values[0] * 10) / 10,
-        p10: quantile(values, 0.10),
+        p10: quantile(values, 0.1),
         p25: quantile(values, 0.25),
-        mediane: quantile(values, 0.50),
+        mediane: quantile(values, 0.5),
         p75: quantile(values, 0.75),
-        p90: quantile(values, 0.90),
+        p90: quantile(values, 0.9),
         max: Math.round(values[values.length - 1] * 10) / 10,
       },
     };
@@ -59,152 +57,121 @@ export const NationalDistributionCard: React.FC<NationalDistributionCardProps> =
 
   if (!quantiles) return null;
 
+  const cards = [
+    { label: 'Minimum', value: quantiles.min, note: 'Plaines sédimentaires', highlight: false },
+    { label: 'P10', value: quantiles.p10, note: '10 % sous ce seuil', highlight: false },
+    { label: 'P25 (Q1)', value: quantiles.p25, note: 'Quart inférieur', highlight: false },
+    { label: 'Médiane (P50)', value: quantiles.mediane, note: 'Repère central', highlight: true },
+    { label: 'P75 (Q3)', value: quantiles.p75, note: 'Sols anciens', highlight: false },
+    { label: 'P90', value: quantiles.p90, note: 'Granite / altitude', highlight: false },
+    { label: 'Maximum', value: quantiles.max, note: 'Massifs granitiques', highlight: false },
+  ];
+
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-xl backdrop-blur-md space-y-4">
-      {/* Title & Metadata */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+    <Card className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--rf-app-border)] pb-3.5">
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[#174A68] dark:text-[#62B8E4]">
             <BarChart3 className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wide flex items-center gap-2">
-              <span>Distribution des mesures (Rayonnement ambiant gamma)</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-[var(--rf-app-text)]">
+                Répartition des mesures gamma en France
+              </h3>
               <HelpTooltip
-                title="Distribution statistique nationale (Quantiles)"
+                title="Distribution statistique (quantiles)"
                 position="bottom"
                 align="start"
-                content="Synthèse statistique sur l'ensemble des balises gamma de France. La médiane (P50) représente le niveau central nominal national. L'intervalle interquartile (P25 - P75) regroupe la moitié du territoire (plaines sédimentaires). Les valeurs supérieures correspondent aux massifs géologiques granitiques (Bretagne, Massif Central, Vosges, Corse) naturellement plus radioactifs."
+                content="Synthèse calculée uniquement sur les balises gamma disposant d’une valeur mesurée. La médiane (P50) indique le niveau central ; l’écart entre P25 et P75 regroupe 50 % des stations. Les valeurs hautes reflètent généralement des sols granitiques ou l’altitude."
               />
-            </h3>
-            <p className="text-[11px] text-slate-400">
-              Échantillon métropolitain homogène ({count} balises gamma en nSv/h)
+            </div>
+            <p className="text-xs text-[var(--rf-app-muted)] mt-0.5 tabular-data">
+              Calculée sur {count} station{count > 1 ? 's' : ''} disposant d’une valeur en nSv/h
             </p>
           </div>
         </div>
 
-        <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-2.5 py-1 rounded-lg">
-          Unité : nSv/h • Débit d'équivalent de dose
+        <span className="text-xs font-semibold text-[#174A68] dark:text-[#62B8E4] bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-2.5 py-1 rounded-lg self-start sm:self-auto">
+          Unité : nSv/h
         </span>
       </div>
 
       {/* 7 Quantiles Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-        {/* Minimum */}
-        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center space-y-0.5">
-          <div className="text-[10px] font-mono uppercase font-bold text-slate-400">Minimum</div>
-          <div className="text-xl font-bold font-mono text-slate-200">
-            {quantiles.min.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">nSv/h</span>
+        {cards.map(c => (
+          <div
+            key={c.label}
+            className={`p-3 rounded-xl border text-center space-y-0.5 tabular-data ${
+              c.highlight
+                ? 'bg-[#174A68]/10 dark:bg-[#4BA3D0]/15 border-[#287CA5]/50'
+                : 'bg-[var(--rf-app-surface-2)]/70 border-[var(--rf-app-border)]'
+            }`}
+          >
+            <div
+              className={`text-xs font-semibold ${
+                c.highlight
+                  ? 'text-[#174A68] dark:text-[#62B8E4]'
+                  : 'text-[var(--rf-app-muted)]'
+              }`}
+            >
+              {c.label}
+            </div>
+            <div className="text-xl font-bold text-[var(--rf-app-text)]">
+              {c.value.toFixed(0)}{' '}
+              <span className="text-xs font-normal text-[var(--rf-app-muted)]">nSv/h</span>
+            </div>
+            <div className="text-[11px] text-[var(--rf-app-muted)] truncate">{c.note}</div>
           </div>
-          <div className="text-[9px] text-slate-400 truncate">Plaines sédimentaires</div>
-        </div>
-
-        {/* P10 */}
-        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center space-y-0.5">
-          <div className="text-[10px] font-mono uppercase font-bold text-sky-400">P10</div>
-          <div className="text-xl font-bold font-mono text-white">
-            {quantiles.p10.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">nSv/h</span>
-          </div>
-          <div className="text-[9px] text-slate-400">10% sous ce seuil</div>
-        </div>
-
-        {/* P25 (1er quartile) */}
-        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center space-y-0.5">
-          <div className="text-[10px] font-mono uppercase font-bold text-sky-400">P25 (Q1)</div>
-          <div className="text-xl font-bold font-mono text-white">
-            {quantiles.p25.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">nSv/h</span>
-          </div>
-          <div className="text-[9px] text-slate-400">Bassin parisien</div>
-        </div>
-
-        {/* Médiane (P50) - Highlighted */}
-        <div className="p-3 rounded-xl bg-gradient-to-b from-emerald-950/50 to-slate-950 border border-emerald-500/50 ring-1 ring-emerald-500/30 text-center space-y-0.5 shadow-md">
-          <div className="text-[10px] font-mono uppercase font-black text-emerald-400 flex items-center justify-center gap-1">
-            <span>Médiane</span>
-            <span className="text-[9px] px-1 rounded bg-emerald-900/60 text-emerald-300">P50</span>
-          </div>
-          <div className="text-2xl font-black font-mono text-emerald-300">
-            {quantiles.mediane.toFixed(0)} <span className="text-xs font-normal text-emerald-400/80">nSv/h</span>
-          </div>
-          <div className="text-[9px] text-emerald-300/80 font-semibold">Niveau central national</div>
-        </div>
-
-        {/* P75 (3e quartile) */}
-        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center space-y-0.5">
-          <div className="text-[10px] font-mono uppercase font-bold text-amber-400">P75 (Q3)</div>
-          <div className="text-xl font-bold font-mono text-white">
-            {quantiles.p75.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">nSv/h</span>
-          </div>
-          <div className="text-[9px] text-slate-400">Sols anciens</div>
-        </div>
-
-        {/* P90 */}
-        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center space-y-0.5">
-          <div className="text-[10px] font-mono uppercase font-bold text-amber-400">P90</div>
-          <div className="text-xl font-bold font-mono text-white">
-            {quantiles.p90.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">nSv/h</span>
-          </div>
-          <div className="text-[9px] text-slate-400">Granite / altitude</div>
-        </div>
-
-        {/* Maximum */}
-        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-center space-y-0.5">
-          <div className="text-[10px] font-mono uppercase font-bold text-amber-400">Maximum</div>
-          <div className="text-xl font-bold font-mono text-amber-300">
-            {quantiles.max.toFixed(0)} <span className="text-[10px] font-normal text-slate-400">nSv/h</span>
-          </div>
-          <div className="text-[9px] text-slate-400 truncate">Massifs granitiques</div>
-        </div>
+        ))}
       </div>
 
-      {/* Visual Percentile Range Bar */}
-      <div className="space-y-1 pt-1">
-        <div className="flex justify-between text-[10px] font-mono text-slate-400">
+      {/* Percentile Bar */}
+      <div className="space-y-1.5 pt-1 tabular-data">
+        <div className="flex justify-between text-xs text-[var(--rf-app-muted)]">
           <span>Min : {quantiles.min} nSv/h</span>
-          <span className="text-emerald-400 font-bold">Médiane : {quantiles.mediane} nSv/h</span>
+          <span className="font-semibold text-[var(--rf-app-text)]">
+            Médiane : {quantiles.mediane} nSv/h
+          </span>
           <span>Max : {quantiles.max} nSv/h</span>
         </div>
-        <div className="h-2.5 w-full bg-slate-950 rounded-full border border-slate-800 overflow-hidden relative flex">
-          {/* Lower tail [Min - P25] */}
+        <div className="h-2.5 w-full bg-[var(--rf-app-surface-2)] rounded-full border border-[var(--rf-app-border)] overflow-hidden flex">
           <div
-            className="h-full bg-sky-900/60"
-            style={{ width: `${Math.max(5, ((quantiles.p25 - quantiles.min) / (quantiles.max - quantiles.min || 1)) * 100)}%` }}
-            title={`Bas de distribution : ${quantiles.min} à ${quantiles.p25} nSv/h`}
+            className="h-full bg-[#287CA5]/35"
+            style={{
+              width: `${Math.max(
+                5,
+                ((quantiles.p25 - quantiles.min) / (quantiles.max - quantiles.min || 1)) * 100
+              )}%`,
+            }}
           />
-          {/* Interquartile range [P25 - P75] - 50% central */}
           <div
-            className="h-full bg-gradient-to-r from-sky-500 via-emerald-400 to-amber-400"
-            style={{ width: `${Math.max(20, ((quantiles.p75 - quantiles.p25) / (quantiles.max - quantiles.min || 1)) * 100)}%` }}
-            title={`Cœur de distribution (50% des stations) : ${quantiles.p25} à ${quantiles.p75} nSv/h`}
+            className="h-full bg-[#16A6A0]"
+            style={{
+              width: `${Math.max(
+                20,
+                ((quantiles.p75 - quantiles.p25) / (quantiles.max - quantiles.min || 1)) * 100
+              )}%`,
+            }}
           />
-          {/* Upper tail [P75 - Max] */}
-          <div
-            className="h-full bg-amber-900/60 flex-1"
-            title={`Haut de distribution : ${quantiles.p75} à ${quantiles.max} nSv/h`}
-          />
+          <div className="h-full bg-amber-500/45 flex-1" />
         </div>
-        <div className="flex justify-between text-[9px] font-mono text-slate-400 px-1">
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-[var(--rf-app-muted)]">
           <span>P10 : {quantiles.p10}</span>
-          <span className="text-slate-400">Intervalle interquartile P25-P75 : {quantiles.p25} - {quantiles.p75} nSv/h</span>
+          <span>50 % central (P25–P75) : {quantiles.p25} à {quantiles.p75} nSv/h</span>
           <span>P90 : {quantiles.p90}</span>
         </div>
       </div>
 
-      {/* Geological & Metrological Scientific Note */}
-      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 flex items-start gap-2.5 text-xs text-slate-300">
-        <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-        <div className="space-y-1 leading-relaxed text-[11px]">
-          <p>
-            <strong className="text-white">Pourquoi l'ASNR préconise-t-elle la distribution plutôt qu'une « moyenne nationale » ?</strong>
-          </p>
-          <p className="text-slate-400">
-            Le rayonnement tellurique naturel varie fortement selon la géologie du sous-sol (<strong>70 à 90 nSv/h</strong> dans les bassins sédimentaires calcaire comme le Bassin Parisien, contre <strong>150 à 250 nSv/h</strong> sur les roches granitiques anciennes comme le Limousin, la Bretagne ou le Massif Central) ainsi que selon l'altitude (exposition au rayonnement cosmique).
-          </p>
-          <p className="text-slate-400">
-            Calculer une moyenne arithmétique simple masquerait cette réalité géographique et géologique fondamentale. La <strong>médiane</strong> et les <strong>percentiles</strong> (P10, P25, P75, P90) offrent une représentation scientifiquement robuste et représentative de la diversité des territoires.
-          </p>
+      <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-3.5 flex items-start gap-2.5 text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+        <Info className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4] shrink-0 mt-0.5" />
+        <div>
+          <strong className="text-[var(--rf-app-text)]">
+            Pourquoi observer la répartition plutôt qu’une simple moyenne nationale ?
+          </strong>{' '}
+          Le rayonnement tellurique naturel varie selon la roche du sous-sol (70 à 90 nSv/h en bassin sédimentaire contre 150 à 250 nSv/h sur roches granitiques) et l’altitude. La médiane et les quartiles évitent d’écraser ces écarts naturels.
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

@@ -19,12 +19,12 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({
   position = 'top',
   align = 'center',
   iconSize = 'sm',
-  variant = 'amber',
+  variant = 'sky',
   children,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const closeTimeoutRef = useRef<any>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleMouseEnter = () => {
     if (closeTimeoutRef.current) {
@@ -37,7 +37,7 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({
   const handleMouseLeave = () => {
     closeTimeoutRef.current = setTimeout(() => {
       setIsOpen(false);
-    }, 250);
+    }, 220);
   };
 
   useEffect(() => {
@@ -64,65 +64,39 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({
     };
   }, [isOpen]);
 
-  // Position classes
   let positionClass = '';
-  let arrowClass = '';
 
   if (position === 'bottom') {
     positionClass = 'top-full mt-2';
-    arrowClass = 'bottom-full -mb-1 border-b-slate-900 dark:border-b-slate-950 border-t-transparent';
   } else if (position === 'left') {
     positionClass = 'right-full mr-2 top-1/2 -translate-y-1/2';
-    arrowClass = 'left-full -ml-1 top-1/2 -translate-y-1/2 border-l-slate-900 dark:border-l-slate-950 border-r-transparent';
   } else if (position === 'right') {
     positionClass = 'left-full ml-2 top-1/2 -translate-y-1/2';
-    arrowClass = 'right-full -mr-1 top-1/2 -translate-y-1/2 border-r-slate-900 dark:border-r-slate-950 border-l-transparent';
   } else {
-    // Default 'top'
     positionClass = 'bottom-full mb-2';
-    arrowClass = 'top-full -mt-1 border-t-slate-900 dark:border-t-slate-950 border-b-transparent';
   }
 
-  // Alignment classes for top/bottom
   if (position === 'top' || position === 'bottom') {
     if (align === 'start') {
       positionClass += ' left-0';
-      arrowClass += ' left-4';
     } else if (align === 'end') {
       positionClass += ' right-0';
-      arrowClass += ' right-4';
     } else {
       positionClass += ' left-1/2 -translate-x-1/2';
-      arrowClass += ' left-1/2 -translate-x-1/2';
     }
   }
 
-  // Icon sizing
   const iconDimensions =
-    iconSize === 'lg' ? 'w-4 h-4' : iconSize === 'md' ? 'w-3.5 h-3.5' : 'w-3 h-3';
+    iconSize === 'lg' ? 'w-4 h-4' : iconSize === 'md' ? 'w-3.5 h-3.5' : 'w-3.5 h-3.5';
 
-  // Variant colors
-  const variantStyles = {
-    amber: {
-      btn: 'text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 border-amber-500/30',
-      badge: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-      icon: 'text-amber-400',
-    },
-    sky: {
-      btn: 'text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 border-sky-500/30',
-      badge: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
-      icon: 'text-sky-400',
-    },
-    emerald: {
-      btn: 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 border-emerald-500/30',
-      badge: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-      icon: 'text-emerald-400',
-    },
-    slate: {
-      btn: 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/40 border-slate-700',
-      badge: 'text-slate-300 bg-slate-800 border-slate-700',
-      icon: 'text-slate-400',
-    },
+  const variantBtn = {
+    amber:
+      'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700/60 hover:bg-amber-50 dark:hover:bg-amber-950/50',
+    sky: 'text-[#174A68] dark:text-[#62B8E4] border-[var(--rf-app-border)] hover:bg-[var(--rf-app-surface-2)]',
+    emerald:
+      'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/50',
+    slate:
+      'text-[var(--rf-app-muted)] border-[var(--rf-app-border)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)]',
   }[variant];
 
   return (
@@ -149,10 +123,10 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({
             e.stopPropagation();
             setIsOpen(!isOpen);
           }}
-          className={`p-1 rounded-full border transition focus:outline-hidden ${variantStyles.btn}`}
+          className={`p-1 rounded-full border bg-[var(--rf-app-surface)] transition cursor-pointer ${variantBtn}`}
           aria-label={title || 'Information explicative'}
           aria-expanded={isOpen}
-          title={title || 'Cliquez pour afficher les explications'}
+          title={title || 'Afficher l’explication'}
         >
           <HelpCircle className={iconDimensions} />
         </button>
@@ -161,34 +135,29 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({
       {isOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute z-[60] ${positionClass} w-72 sm:w-84 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900 border border-slate-700/80 p-3.5 shadow-2xl text-xs font-mono text-slate-100 animate-in fade-in zoom-in-95 pointer-events-auto`}
+          className={`absolute z-[60] ${positionClass} w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-[var(--rf-app-surface-elevated)] border border-[var(--rf-app-border-strong)] p-3.5 shadow-xl text-xs text-[var(--rf-app-text)] pointer-events-auto`}
           role="tooltip"
         >
-          {/* Header */}
-          <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2 mb-2">
-            <span className="font-bold text-amber-300 text-[11px] flex items-center gap-1.5 leading-snug">
-              <Info className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>{title || 'Explication de la zone'}</span>
+          <div className="flex items-start justify-between gap-2 border-b border-[var(--rf-app-border)] pb-2 mb-2">
+            <span className="font-semibold text-[#174A68] dark:text-[#62B8E4] text-xs flex items-center gap-1.5 leading-snug">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>{title || 'Explication'}</span>
             </span>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
-              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
-              aria-label="Fermer l'infobulle"
+              className="p-1 rounded-md text-[var(--rf-app-muted)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)] transition shrink-0"
+              aria-label="Fermer l’infobulle"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* Body */}
-          <div className="text-[11px] text-slate-300 leading-relaxed font-sans space-y-1.5">
+          <div className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed space-y-1.5">
             {content}
           </div>
-
-          {/* Arrow */}
-          <div className={`absolute border-4 border-transparent ${arrowClass}`} />
         </div>
       )}
     </div>
   );
 };
-

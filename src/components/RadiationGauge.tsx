@@ -1,10 +1,19 @@
 import React from 'react';
-import { Activity, ShieldCheck, Info, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import {
+  Activity,
+  ShieldCheck,
+  Info,
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  MinusCircle,
+} from 'lucide-react';
 import { QualityBadge } from './QualityBadge';
 import type { QualityStatus } from '../utils/quality';
+import { Card, StatusPill } from './ui/primitives';
 
 interface RadiationGaugeProps {
-  value: number; // in nSv/h
+  value: number;
   unit?: string;
   isOfficial?: boolean;
   dataNature?: 'LIVE' | 'CACHED' | 'DEMO' | 'UNAVAILABLE';
@@ -21,7 +30,7 @@ export const RadiationGauge: React.FC<RadiationGaugeProps> = ({
   value,
   unit = 'nSv/h',
   isOfficial = true,
-  dataNature = 'DEMO',
+  dataNature = 'LIVE',
   isSimulated = false,
   className = '',
   showContext = true,
@@ -30,110 +39,109 @@ export const RadiationGauge: React.FC<RadiationGaugeProps> = ({
   sourceCode,
   measurementType,
 }) => {
-  // Scientific classification according to IRSN French background baseline
   if (dataNature === 'UNAVAILABLE') {
     return (
-      <div className={`rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-xs ${className}`}>
+      <Card className={`space-y-3 ${className}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 uppercase tracking-wider font-mono">
-            <Activity className="w-3.5 h-3.5 text-slate-500" />
-            <span>Débit de dose gamma</span>
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--rf-app-muted)]">
+            <Activity className="w-4 h-4" />
+            <span>Débit de dose gamma ambiant</span>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 shadow-xs">
-            ⚪ Donnée indisponible
-          </span>
+          <StatusPill tone="neutral" label="Donnée indisponible" icon={<MinusCircle className="w-3.5 h-3.5" />} />
         </div>
 
-        <div className="mt-2 flex items-baseline gap-2">
-          <span className="font-mono text-3xl md:text-4xl font-bold tracking-tight text-slate-500">
-            —
-          </span>
-          <span className="text-sm font-semibold text-slate-500 font-mono">nSv/h</span>
+        <div className="flex items-baseline gap-2 tabular-data">
+          <span className="text-3xl md:text-4xl font-bold text-[var(--rf-app-muted)]">—</span>
+          <span className="text-sm font-semibold text-[var(--rf-app-muted)]">{unit}</span>
         </div>
 
-        <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-2.5 py-1.5 text-[11px] text-slate-400">
-          <Info className="w-3.5 h-3.5 mt-0.5 text-slate-400 shrink-0" />
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/70 p-3 text-xs text-[var(--rf-app-text-secondary)]">
+          <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#287CA5] dark:text-[#62B8E4]" />
           <span>
-            <strong>Production active :</strong> En l'absence de flux certifié ASNR/Téléray en temps réel, aucune donnée simulée n'est générée afin de préserver l'intégrité de l'information.
+            En l’absence de relevé récent reçu depuis la source, aucune valeur de remplacement n’est fabriquée.
           </span>
         </div>
-      </div>
+      </Card>
     );
   }
 
-  let levelColor = 'text-cyan-400 bg-cyan-950/40 border-cyan-800/50';
-  let barColor = 'bg-cyan-500';
-  let badgeText = 'Fond ambiant normal (sédimentaire)';
-  let maxScale = 500; // nSv/h scale reference
+  let barColor = 'bg-[#287CA5] dark:bg-[#4BA3D0]';
+  let contextTone: 'info' | 'ok' | 'warn' = 'info';
+  let badgeText =
+    'Ordre de grandeur courant des plaines sédimentaires en France (typiquement 50 à 100 nSv/h).';
+  const maxScale = 500;
 
   if (value > 300) {
-    levelColor = 'text-amber-400 bg-amber-950/40 border-amber-800/50';
-    barColor = 'bg-amber-500';
-    badgeText = 'Valeur à surveiller (naturelle ou événementielle)';
+    barColor = 'bg-amber-600 dark:bg-amber-400';
+    contextTone = 'warn';
+    badgeText =
+      'Niveau supérieur aux plages habituelles (effet météo ponctuel, altitude ou événement à vérifier auprès de la source officielle).';
   } else if (value > 180) {
-    levelColor = 'text-emerald-400 bg-emerald-950/40 border-emerald-800/50';
-    barColor = 'bg-emerald-500';
-    badgeText = 'Fond naturel élevé (massif granitique / altitude)';
+    barColor = 'bg-[#16A6A0]';
+    contextTone = 'info';
+    badgeText =
+      'Niveau élevé fréquent sur socle granitique (Limousin, Bretagne, Massif central, Corse) ou en altitude.';
   } else if (value > 100) {
-    levelColor = 'text-sky-400 bg-sky-950/40 border-sky-800/50';
-    barColor = 'bg-sky-500';
-    badgeText = 'Fond ambiant standard';
+    barColor = 'bg-[#174A68] dark:bg-[#62B8E4]';
+    contextTone = 'ok';
+    badgeText = 'Ordre de grandeur habituel du bruit de fond naturel en France.';
   }
 
   const percentage = Math.min(100, Math.max(5, (value / maxScale) * 100));
 
-  // Determine provenance presentation
   const isDemo = isSimulated || dataNature === 'DEMO';
   const isLive = !isDemo && dataNature === 'LIVE';
   const isCached = !isDemo && dataNature === 'CACHED';
 
   return (
-    <div className={`rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur-xs ${className}`}>
+    <Card className={`space-y-3.5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 uppercase tracking-wider font-mono">
-          <Activity className="w-3.5 h-3.5 text-amber-400" />
-          <span>Débit de dose gamma</span>
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--rf-app-muted)]">
+          <Activity className="w-4 h-4 text-[#174A68] dark:text-[#62B8E4]" />
+          <span>Débit de dose gamma ambiant</span>
         </div>
 
-        {/* Provenance Badge */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {isLive && (
-            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-700/60 shadow-xs">
-              <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Donnée réelle en direct
-            </span>
+            <StatusPill
+              tone="ok"
+              label="Donnée réelle"
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+            />
           )}
           {isCached && (
-            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-sky-950/80 text-sky-400 border border-sky-700/60 shadow-xs">
-              <Clock className="w-3 h-3 text-sky-400" /> Donnée archivée (cache)
-            </span>
+            <StatusPill
+              tone="info"
+              label="Cache local"
+              icon={<Database className="w-3.5 h-3.5" />}
+            />
           )}
           {isDemo && (
-            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-600/70 shadow-xs">
-              <AlertTriangle className="w-3 h-3 text-amber-400" /> Donnée simulée (Mode Démo)
-            </span>
+            <StatusPill
+              tone="demo"
+              label="Donnée simulée (Démo)"
+              icon={<AlertTriangle className="w-3.5 h-3.5" />}
+            />
           )}
-
-          {isOfficial ? (
-            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
-              <ShieldCheck className="w-2.5 h-2.5 text-slate-400" /> Balise officielle
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium bg-purple-950/40 text-purple-300 border border-purple-800/40">
-              Capteur citoyen
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium bg-[var(--rf-app-surface-2)] text-[var(--rf-app-text-secondary)] border border-[var(--rf-app-border)]">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>{isOfficial ? 'Réseau officiel' : 'Réseau citoyen'}</span>
+          </span>
         </div>
       </div>
 
-      <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-baseline gap-2">
-          <span className="font-mono text-3xl md:text-4xl font-bold tracking-tight text-white">
+      {/* Main numerical measurement */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2 flex-wrap tabular-data">
+          <span className="font-display text-3xl md:text-4xl font-bold tracking-tight text-[var(--rf-app-text)]">
             {value.toFixed(1)}
           </span>
-          <span className="text-sm font-semibold text-slate-400 font-mono">{unit}</span>
-          <span className="text-xs text-slate-500 font-mono">
-            ({(value / 1000).toFixed(3)} µSv/h)
-          </span>
+          <span className="text-sm font-semibold text-[var(--rf-app-text-secondary)]">{unit}</span>
+          {unit === 'nSv/h' && (
+            <span className="text-xs text-[var(--rf-app-muted)]">
+              ({(value / 1000).toFixed(3)} µSv/h)
+            </span>
+          )}
         </div>
 
         {measuredAt && (
@@ -151,38 +159,67 @@ export const RadiationGauge: React.FC<RadiationGaugeProps> = ({
         )}
       </div>
 
-      {/* Demo warning disclaimer */}
+      {/* Demo warning */}
       {isDemo && (
-        <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
-          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 text-amber-400 shrink-0" />
+        <div
+          style={{
+            backgroundColor: 'var(--rf-status-demo-bg)',
+            borderColor: 'var(--rf-status-demo-border)',
+            color: 'var(--rf-status-demo-text)',
+          }}
+          className="flex items-start gap-2 rounded-xl border p-3 text-xs"
+        >
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
-            <strong>Avertissement :</strong> Cette valeur est une <strong>simulation de référence</strong> basée sur la géologie locale et non une télémesure certifiée en temps réel.
+            <strong>Données d’essai :</strong> cette valeur appartient au jeu de démonstration et ne provient pas d’une télémesure en direct.
           </span>
         </div>
       )}
 
-      {/* Scientific progress gauge */}
-      <div className="mt-3">
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+      {/* Visual reference scale */}
+      <div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)]">
           <div
             className={`h-full rounded-full transition-all duration-500 ${barColor}`}
             style={{ width: `${percentage}%` }}
           />
         </div>
-        <div className="mt-1 flex justify-between text-[10px] font-mono text-slate-500">
+        <div className="mt-1.5 flex justify-between text-[11px] text-[var(--rf-app-muted)] tabular-data">
           <span>0 nSv/h</span>
-          <span>120 (médiane nat.)</span>
-          <span>250 (granite)</span>
+          <span>~100 (plaine)</span>
+          <span>~250 (granite)</span>
           <span>500+</span>
         </div>
       </div>
 
       {showContext && (
-        <div className={`mt-3 flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${levelColor}`}>
-          <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+        <div
+          style={{
+            backgroundColor:
+              contextTone === 'warn'
+                ? 'var(--rf-status-warn-bg)'
+                : contextTone === 'ok'
+                ? 'var(--rf-status-ok-bg)'
+                : 'var(--rf-status-info-bg)',
+            borderColor:
+              contextTone === 'warn'
+                ? 'var(--rf-status-warn-border)'
+                : contextTone === 'ok'
+                ? 'var(--rf-status-ok-border)'
+                : 'var(--rf-status-info-border)',
+            color:
+              contextTone === 'warn'
+                ? 'var(--rf-status-warn-text)'
+                : contextTone === 'ok'
+                ? 'var(--rf-status-ok-text)'
+                : 'var(--rf-status-info-text)',
+          }}
+          className="flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed"
+        >
+          <Info className="w-4 h-4 mt-0.5 shrink-0" />
           <span>{badgeText}</span>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

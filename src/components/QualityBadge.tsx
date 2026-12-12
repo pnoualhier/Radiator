@@ -1,6 +1,12 @@
 import React from 'react';
 import { evaluateMeasurementQuality, type QualityStatus } from '../utils/quality';
-import { Clock } from 'lucide-react';
+import {
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  AlertOctagon,
+  MinusCircle,
+} from 'lucide-react';
 
 interface QualityBadgeProps {
   measuredAt?: string | null;
@@ -12,6 +18,21 @@ interface QualityBadgeProps {
   showTimestamp?: boolean;
   align?: 'left' | 'center' | 'right';
   className?: string;
+}
+
+function getStatusIcon(status: QualityStatus) {
+  switch (status) {
+    case 'VALID':
+      return <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />;
+    case 'STALE':
+      return <Clock className="w-3.5 h-3.5 shrink-0" />;
+    case 'SUSPECT':
+      return <AlertTriangle className="w-3.5 h-3.5 shrink-0" />;
+    case 'INVALID':
+      return <AlertOctagon className="w-3.5 h-3.5 shrink-0" />;
+    default:
+      return <MinusCircle className="w-3.5 h-3.5 shrink-0" />;
+  }
 }
 
 export const QualityBadge: React.FC<QualityBadgeProps> = ({
@@ -33,6 +54,8 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({
     dataNature
   );
 
+  const icon = getStatusIcon(q.status);
+
   const alignClasses =
     align === 'left'
       ? 'items-start text-left'
@@ -40,27 +63,20 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({
       ? 'items-center text-center'
       : 'items-end text-right';
 
-  // 1. Full prominent variant (exact user request:
-  // "92 nSv/h
-  // 🟢 Mesure valide
-  // Mesurée il y a 8 minutes
-  // ou :
-  // 92 nSv/h
-  // 🟠 Donnée ancienne
-  // Dernière mesure : il y a 9 h")
   if (variant === 'full') {
     return (
-      <div className={`flex flex-col ${alignClasses} font-mono ${className}`}>
+      <div className={`flex flex-col ${alignClasses} ${className}`}>
         <div
-          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-bold shadow-xs ${q.badgeBg} ${q.badgeBorder} ${q.textColor}`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs font-semibold ${q.badgeBg} ${q.badgeBorder} ${q.textColor}`}
           title={q.description}
         >
+          {icon}
           <span>{q.badgeLabel}</span>
         </div>
 
         {showTimestamp && (
-          <div className="flex items-center gap-1 text-[11px] text-slate-300 mt-1 font-mono font-medium">
-            <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-1 text-xs text-[var(--rf-app-muted)] mt-1 tabular-data">
+            <Clock className="w-3 h-3 shrink-0" />
             <span>{q.relativeTime}</span>
           </div>
         )}
@@ -68,18 +84,18 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({
     );
   }
 
-  // 2. Compact variant (inline with badge and relative time together)
   if (variant === 'compact') {
     return (
-      <div className={`inline-flex items-center gap-2 font-mono text-xs ${className}`}>
+      <div className={`inline-flex items-center gap-2 text-xs ${className}`}>
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold ${q.badgeBg} ${q.badgeBorder} ${q.textColor}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs font-semibold ${q.badgeBg} ${q.badgeBorder} ${q.textColor}`}
           title={q.description}
         >
+          {icon}
           <span>{q.badgeLabel}</span>
         </span>
         {showTimestamp && (
-          <span className="text-[11px] text-slate-400 truncate">
+          <span className="text-xs text-[var(--rf-app-muted)] truncate tabular-data">
             {q.relativeTime}
           </span>
         )}
@@ -87,30 +103,30 @@ export const QualityBadge: React.FC<QualityBadgeProps> = ({
     );
   }
 
-  // 3. Pill variant (single pill containing both status and time)
   if (variant === 'pill') {
     return (
       <div
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-xs ${q.badgeBg} ${q.badgeBorder} ${q.textColor} ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs ${q.badgeBg} ${q.badgeBorder} ${q.textColor} ${className}`}
         title={`${q.badgeLabel} — ${q.description}`}
       >
-        <span className="font-bold">{q.badgeLabel}</span>
+        {icon}
+        <span className="font-semibold">{q.badgeLabel}</span>
         {showTimestamp && (
           <>
-            <span className="text-slate-500">•</span>
-            <span className="text-slate-300 font-normal text-[11px]">{q.relativeTime}</span>
+            <span aria-hidden="true">·</span>
+            <span className="opacity-85 tabular-data">{q.relativeTime}</span>
           </>
         )}
       </div>
     );
   }
 
-  // 4. Minimal variant (just the colored badge + status)
   return (
     <span
-      className={`inline-flex items-center gap-1 font-mono text-xs font-semibold ${q.textColor} ${className}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold ${q.textColor} ${className}`}
       title={`${q.badgeLabel} : ${q.relativeTime}`}
     >
+      {icon}
       <span>{q.badgeLabel}</span>
     </span>
   );

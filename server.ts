@@ -1885,7 +1885,7 @@ async function startServer() {
       type,
       observation_mode,
       radionuclide,
-      limit = '500'
+      limit = '2000'
     } = req.query;
 
     let results = getAllStations(isDemo).map(s => {

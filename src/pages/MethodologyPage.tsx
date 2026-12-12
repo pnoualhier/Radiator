@@ -1,524 +1,394 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   BookOpen,
-  Activity,
-  Zap,
   Mountain,
   CloudRain,
   Radio,
-  Users,
   ShieldCheck,
-  AlertTriangle,
   Info,
-  ChevronRight,
-  HelpCircle,
   Gauge,
   Layers,
   ArrowRightLeft,
   Sparkles,
-  Compass,
   FileCheck2,
 } from 'lucide-react';
 import { HelpTooltip } from '../components/HelpTooltip';
+import {
+  Card,
+  PageHeader,
+  SectionHeader,
+  StatusPill,
+  ScientificDisclosure,
+} from '../components/ui/primitives';
 
 export const MethodologyPage: React.FC = () => {
-  const [activeSection, setActiveSection] = useState<string>('all');
-
   return (
-    <div className="space-y-8 pb-20 md:pb-12 max-w-5xl mx-auto">
-      {/* Hero Header */}
-      <div className="rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 p-6 md:p-8 shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-xs font-mono font-semibold text-amber-400">
-                <BookOpen className="w-3.5 h-3.5" /> MÉTHODOLOGIE & RADIOPROTECTION
-              </span>
-              <HelpTooltip
-                title="Méthodologie de Radioprotection"
-                position="bottom"
-                align="start"
-                content="Guide scientifique et pédagogique officiel expliquant les grandeurs physiques de la radioactivité, l'influence majeure de la géologie et de la météo (pluie/radon), et la complémentarité entre réseaux d'État (Téléray) et capteurs citoyens."
-              />
-            </div>
-            <h1 className="mt-3 text-2xl md:text-4xl font-extrabold tracking-tight text-white font-mono">
-              Méthodologie de Surveillance
-            </h1>
-            <p className="mt-2 text-xs md:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Guide complet de métrologie nucléaire, de physique environnementale et d'interprétation rigoureuse des mesures de radioactivité en France.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 max-w-xs text-xs font-mono text-amber-200/90">
-            <div className="font-bold text-amber-300 flex items-center justify-between mb-1 text-[11px] uppercase tracking-wide">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Doctrine d'État ASNR / IRSN</span>
-              </div>
-              <HelpTooltip
-                title="Doctrine Officielle IRSN / ASNR"
-                position="left"
-                content="L'Autorité de Sûreté Nucléaire et de Radioprotection (ASNR / IRSN) rappelle que les variations courantes sur les balises sont d'origine naturelle (pluie lessivant le radon, altitude, roches granitiques) et ne doivent pas être confondues avec des incidents technologiques."
-              />
-            </div>
-            <p className="text-[11px] leading-relaxed text-slate-300">
-              « Les variations naturelles peuvent être importantes selon la géologie locale et les conditions environnementales. »
-            </p>
-          </div>
-        </div>
-
-        {/* Quick Jump Navigation Pills */}
-        <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-mono">
-          <div className="flex items-center gap-1 text-[11px] text-slate-400 mr-1 font-semibold uppercase">
-            <span>Sommaire :</span>
-            <HelpTooltip
-              title="Navigation thématique rapide"
-              position="top"
-              align="start"
-              content="Accédez directement aux 6 piliers fondamentaux de compréhension métrologique : unités, distinction dose/activité, géologie/altitude, lessivage atmosphérique du radon, limites des capteurs et statut des réseaux."
+    <div className="space-y-6 pb-20 md:pb-12 max-w-5xl mx-auto">
+      <PageHeader
+        eyebrow="Guide pédagogique & rigueur métrologique"
+        icon={<BookOpen className="w-4 h-4" />}
+        title="Méthodologie et compréhension des mesures"
+        subtitle="Comprendre simplement les unités de radioactivité, l’influence naturelle de la géologie ou de la pluie, et la manière dont les capteurs officiels et citoyens fonctionnent."
+        meta={
+          <>
+            <StatusPill
+              tone="info"
+              icon={<ShieldCheck className="w-3.5 h-3.5" />}
+              label="Références ASNR / IRSN"
             />
-          </div>
+            <HelpTooltip
+              title="Méthodologie de radioprotection"
+              position="bottom"
+              align="start"
+              content="L'Autorité de Sûreté Nucléaire et de Radioprotection (ASNR / IRSN) rappelle qu'une variation courante sur un capteur est le plus souvent due à des facteurs naturels (pluie lessivant le radon, altitude, roches granitiques)."
+            />
+          </>
+        }
+      />
+
+      {/* Quick Anchor Navigation */}
+      <Card padding="sm">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-[var(--rf-app-muted)] mr-1">Sommaire :</span>
           <a
             href="#grandeurs-unites"
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:border-[#287CA5] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-medium transition inline-flex items-center gap-1.5"
           >
-            <Gauge className="w-3.5 h-3.5 text-amber-400" />
-            <span>1. Débit de dose & Unités</span>
+            <Gauge className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            <span>1. Débit de dose & unités</span>
           </a>
           <a
             href="#dose-vs-activite"
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:border-[#287CA5] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-medium transition inline-flex items-center gap-1.5"
           >
-            <ArrowRightLeft className="w-3.5 h-3.5 text-sky-400" />
-            <span>2. Dose vs Activité (Sv / Bq)</span>
+            <ArrowRightLeft className="w-3.5 h-3.5 text-[#287CA5] dark:text-[#62B8E4]" />
+            <span>2. Sievert vs Becquerel</span>
           </a>
           <a
             href="#rayonnement-naturel"
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:border-[#287CA5] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-medium transition inline-flex items-center gap-1.5"
           >
-            <Mountain className="w-3.5 h-3.5 text-emerald-400" />
-            <span>3. Géologie & Cosmique</span>
+            <Mountain className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>3. Géologie & altitude</span>
           </a>
           <a
             href="#pluie-radon"
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:border-[#287CA5] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-medium transition inline-flex items-center gap-1.5"
           >
-            <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
-            <span>4. Pluie & Rabattement du Radon</span>
+            <CloudRain className="w-3.5 h-3.5 text-[#16A6A0]" />
+            <span>4. Pluie & radon</span>
           </a>
           <a
             href="#limites-capteurs"
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:border-[#287CA5] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-medium transition inline-flex items-center gap-1.5"
           >
-            <Layers className="w-3.5 h-3.5 text-purple-400" />
+            <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
             <span>5. Limites des capteurs</span>
           </a>
           <a
             href="#sources-donnees"
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:border-[#287CA5] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] font-medium transition inline-flex items-center gap-1.5"
           >
-            <Radio className="w-3.5 h-3.5 text-rose-400" />
-            <span>6. Institutionnel vs Citoyen</span>
+            <Radio className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+            <span>6. Officiel vs citoyen</span>
           </a>
         </div>
-      </div>
+      </Card>
 
-      {/* SECTION 1: DÉBIT DE DOSE ET UNITÉS */}
-      <section id="grandeurs-unites" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2.5 text-white font-bold text-lg font-mono">
-            <Gauge className="w-5 h-5 text-amber-400" />
-            <span>1. Qu'est-ce qu'un Débit de Dose ?</span>
-          </div>
-          <HelpTooltip
-            title="Grandeurs & Unités Radiologiques"
-            position="left"
-            content="Comprendre le débit de dose ambiant H*(10) exprimé en nSv/h (nanosieverts par heure), son équivalence en µSv/h et la dose cumulée annuelle en mSv/an par rapport aux seuils réglementaires de santé publique."
+      {/* SECTION 1: DEBIT DE DOSE & UNITES */}
+      <section id="grandeurs-unites" className="scroll-mt-24">
+        <Card className="space-y-4">
+          <SectionHeader
+            icon={<Gauge className="w-5 h-5" />}
+            title="1. Qu’est-ce qu’un débit de dose ?"
+            subtitle="Mesure de l’intensité du rayonnement ambiant reçu à un instant donné"
           />
-        </div>
 
-        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
-          <p>
-            Le <strong>débit de dose ambiant</strong> correspond à l'intensité du champ de rayonnements ionisants traversant un lieu donné par unité de temps. En radioprotection environnementale, la grandeur physique normalisée est la <strong>dose équivalente ambiante H*(10)</strong>, mesurée conventionnellement à <strong>1 mètre du sol</strong>.
-          </p>
-          <p>
-            Elle évalue l'énergie déposée par les rayonnements gamma et cosmiques dans la matière vivante, pondérée par l'efficacité biologique relative de ces rayonnements.
+          <p className="text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+            En termes simples, le <strong>débit de dose ambiant</strong> indique la quantité de rayonnement ionisant (cosmique et terrestre) qui traverse l’air à un endroit donné, à 1 mètre du sol, pendant une heure.
           </p>
 
-          {/* Unit Comparison Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-            <div className="rounded-xl border border-amber-500/30 bg-slate-950/80 p-4 space-y-1.5">
-              <div className="font-mono font-bold text-amber-400 text-sm flex items-center justify-between">
-                <span>nSv/h</span>
-                <span className="text-[10px] text-slate-500">Unité courante</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-base tabular-data text-[var(--rf-app-text)]">nSv/h</span>
+                <span className="text-[11px] text-[var(--rf-app-muted)]">Unité usuelle</span>
               </div>
-              <div className="text-[11px] font-semibold text-white">Nanosievert par heure</div>
-              <p className="text-[11px] text-slate-400">
-                Un milliardième de Sievert par heure (10⁻⁹ Sv/h). C'est l'unité usuelle des télémesures du réseau Téléray pour le bruit de fond ordinaire.
+              <div className="text-xs font-semibold text-[var(--rf-app-text)]">Nanosievert par heure</div>
+              <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Un milliardième de Sievert par heure. C’est l’unité utilisée pour le fond ambiant courant (en France, typiquement entre <strong>70 et 250 nSv/h</strong> selon le sous-sol et l’altitude).
               </p>
-              <div className="pt-2 text-[10px] font-mono text-amber-300/80 border-t border-slate-800/80">
-                Exemple France : 70 à 250 nSv/h
-              </div>
             </div>
 
-            <div className="rounded-xl border border-sky-500/30 bg-slate-950/80 p-4 space-y-1.5">
-              <div className="font-mono font-bold text-sky-400 text-sm flex items-center justify-between">
-                <span>µSv/h</span>
-                <span className="text-[10px] text-slate-500">Radioprotection</span>
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-base tabular-data text-[var(--rf-app-text)]">µSv/h</span>
+                <span className="text-[11px] text-[var(--rf-app-muted)]">Radioprotection</span>
               </div>
-              <div className="text-[11px] font-semibold text-white">Microsievert par heure</div>
-              <p className="text-[11px] text-slate-400">
-                Un millionième de Sievert par heure (10⁻⁶ Sv/h). Utilisé pour les seuils de pré-alerte, les interventions médicales ou l'exposition en vol aérien.
+              <div className="text-xs font-semibold text-[var(--rf-app-text)]">Microsievert par heure</div>
+              <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Un millionième de Sievert par heure (<strong>1 µSv/h = 1 000 nSv/h</strong>). Utilisé par les capteurs citoyens (OpenRadiation) et pour la radioprotection opérationnelle.
               </p>
-              <div className="pt-2 text-[10px] font-mono text-sky-300/80 border-t border-slate-800/80">
-                1 µSv/h = 1 000 nSv/h
-              </div>
             </div>
 
-            <div className="rounded-xl border border-emerald-500/30 bg-slate-950/80 p-4 space-y-1.5">
-              <div className="font-mono font-bold text-emerald-400 text-sm flex items-center justify-between">
-                <span>mSv/an</span>
-                <span className="text-[10px] text-slate-500">Dose cumulée</span>
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-base tabular-data text-[var(--rf-app-text)]">mSv/an</span>
+                <span className="text-[11px] text-[var(--rf-app-muted)]">Cumul annuel</span>
               </div>
-              <div className="text-[11px] font-semibold text-white">Millisievert par an</div>
-              <p className="text-[11px] text-slate-400">
-                Dose totale accumulée sur une année complète. L'exposition moyenne de la population française est d'environ <strong>4,5 mSv/an</strong> (dont ~2,9 mSv d'origine naturelle).
+              <div className="text-xs font-semibold text-[var(--rf-app-text)]">Millisievert par an</div>
+              <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Exposition cumulée sur une année. En France, l’exposition moyenne est d’environ <strong>4,5 mSv/an</strong> (dont ~2,9 mSv d’origine naturelle et le reste principalement médical).
               </p>
-              <div className="pt-2 text-[10px] font-mono text-emerald-300/80 border-t border-slate-800/80">
-                Seuil réglementaire public : 1 mSv/an (hors naturel/médical)
-              </div>
             </div>
           </div>
-        </div>
+
+          <ScientificDisclosure
+            title="Précision scientifique : grandeur normalisée H*(10)"
+            badge="Niveau 2 · Métrologie"
+          >
+            <p className="text-xs text-[var(--rf-app-text-secondary)] leading-relaxed">
+              La grandeur physique mesurée par les balises d’ambiance s’appelle l’<strong>équivalent de dose ambiant H*(10)</strong> : elle estime la dose équivalente qu’un organisme humain recevrait à 10 mm de profondeur tissulaire dans un champ de rayonnements photoniques à 1 mètre au-dessus du sol. La limite réglementaire annuelle ajoutée pour le public (hors sources naturelles et médicales) est fixée en Europe à <strong>1 mSv/an</strong>.
+            </p>
+          </ScientificDisclosure>
+        </Card>
       </section>
 
       {/* SECTION 2: DOSE VS ACTIVITÉ */}
-      <section id="dose-vs-activite" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2.5 text-white font-bold text-lg font-mono">
-            <ArrowRightLeft className="w-5 h-5 text-sky-400" />
-            <span>2. La Différence Fondamentale : Dose (Sievert) vs Activité (Becquerel)</span>
-          </div>
-          <HelpTooltip
-            title="Dose (Sv) vs Activité (Bq)"
-            position="left"
-            content="Distinction capitale en physique nucléaire : le Becquerel (Bq) quantifie l'activité émise par une source (1 désintégration/sec), tandis que le Sievert (Sv) quantifie le risque et l'énergie absorbée par l'organisme biologique."
+      <section id="dose-vs-activite" className="scroll-mt-24">
+        <Card className="space-y-4">
+          <SectionHeader
+            icon={<ArrowRightLeft className="w-5 h-5" />}
+            title="2. Dose (Sievert) vs Activité (Becquerel)"
+            subtitle="Deux unités complémentaires à ne jamais confondre"
           />
-        </div>
 
-        <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
-          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/80 flex items-start gap-3">
-            <Info className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
-            <div>
-              <strong className="text-white text-sm">L'analogie pédagogique du tireur à l'arc :</strong>
-              <p className="mt-1 text-slate-300">
-                • Le <strong>Becquerel (Bq)</strong> compte le nombre de flèches tirées par seconde à la source.<br />
-                • Le <strong>Sievert (Sv)</strong> mesure l'impact et l'effet biologique subi par la cible qui reçoit ces flèches.
-              </p>
+          <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 flex items-start gap-3">
+            <Info className="w-5 h-5 text-[#287CA5] dark:text-[#62B8E4] shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+              <strong className="text-[var(--rf-app-text)]">Image simple :</strong> Le{' '}
+              <strong>Becquerel (Bq)</strong> compte le nombre de désintégrations émises chaque seconde par la matière ; le <strong>Sievert (Sv)</strong> mesure l’effet biologique potentiel absorbé par un être vivant.
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-sky-800/50 bg-slate-950 p-4 space-y-2">
-              <span className="text-sm font-bold font-mono text-sky-400 flex items-center gap-1.5">
-                <span>Le Becquerel (Bq) — L'Émission</span>
-              </span>
-              <p>
-                Le <strong>Becquerel</strong> mesure l'activité radioactive d'un échantillon ou d'une source : il correspond exactement à <strong>1 désintégration nucléaire par seconde</strong>.
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-2">
+              <div className="font-bold text-[var(--rf-app-text)]">Le Becquerel (Bq) — La quantité émise</div>
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                <strong>1 Bq = 1 désintégration nucléaire par seconde.</strong> On l’exprime rapporté à un volume d’air (<strong>Bq/m³</strong> ou <strong>µBq/m³</strong> sur OPERA-Air) ou d’eau (<strong>Bq/L</strong> sur HydroTéléray).
               </p>
-              <ul className="space-y-1 text-slate-400 text-[11px] list-disc list-inside">
-                <li><strong>Bq/m³ :</strong> Activité volumique dans l'air (ex : concentration de gaz Radon dans les habitations ou l'air libre).</li>
-                <li><strong>µBq/m³ :</strong> Traces infimes d'aérosols atmosphériques mesurées par aspiration géante par le réseau <strong>OPERA-Air</strong> (10⁻⁶ Bq/m³).</li>
-                <li><strong>Bq/L :</strong> Activité volumique dans l'eau mesurée par <strong>HydroTéléray</strong> (ex : Tritium fluvial).</li>
-              </ul>
             </div>
 
-            <div className="rounded-xl border border-amber-800/50 bg-slate-950 p-4 space-y-2">
-              <span className="text-sm font-bold font-mono text-amber-400 flex items-center gap-1.5">
-                <span>Le Sievert (Sv) — L'Effet Biologique</span>
-              </span>
-              <p>
-                Le <strong>Sievert</strong> évalue l'impact sanitaire potentiel de l'énergie absorbée par les tissus vivants. Il prend en considération :
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-2">
+              <div className="font-bold text-[var(--rf-app-text)]">Le Sievert (Sv) — L’effet reçu</div>
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Évalue l’énergie déposée dans les tissus vivants selon le type de rayonnement (alpha, bêta, gamma) et la sensibilité des organes. Une balise Téléray mesure des Sieverts (nSv/h), pas des Becquerels.
               </p>
-              <ul className="space-y-1 text-slate-400 text-[11px] list-disc list-inside">
-                <li>Le type de rayonnement (alpha, bêta, gamma, neutrons).</li>
-                <li>La radiosensibilité propre à chaque organe du corps humain.</li>
-                <li>Le débit temporel d'exposition ($H^*(10)$ en nSv/h ou µSv/h).</li>
-              </ul>
-              <div className="text-[11px] text-amber-300/90 pt-1">
-                Une balise Téléray mesure des Sieverts (effet gamma ambiant global), et non des Becquerels (qui nécessitent un prélèvement de matière).
-              </div>
             </div>
           </div>
-        </div>
+        </Card>
       </section>
 
-      {/* SECTION 3: RAYONNEMENT NATUREL, GÉOLOGIE ET RAYONNEMENT COSMIQUE */}
-      <section id="rayonnement-naturel" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2.5 text-white font-bold text-lg font-mono">
-            <Mountain className="w-5 h-5 text-emerald-400" />
-            <span>3. Les Composantes du Bruit de Fond Naturel</span>
-          </div>
-          <HelpTooltip
-            title="Bruit de Fond Tellurique & Cosmique"
-            position="left"
-            content="En France, le fond naturel varie de 60 à plus de 350 nSv/h. Les massifs granitiques (Bretagne, Massif Central, Vosges) et l'altitude (Alpes, Pyrénées) augmentent naturellement la dose sans aucun danger ni origine industrielle."
+      {/* SECTION 3: GEOLOGIE & COSMIQUE */}
+      <section id="rayonnement-naturel" className="scroll-mt-24">
+        <Card className="space-y-4">
+          <SectionHeader
+            icon={<Mountain className="w-5 h-5" />}
+            title="3. Pourquoi les valeurs changent-elles selon les régions ?"
+            subtitle="Influence naturelle du sous-sol (granite vs calcaire) et de l’altitude"
           />
-        </div>
 
-        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
-          <p>
-            La Terre est naturellement radioactive depuis sa formation il y a 4,5 milliards d'années. L'exposition naturelle externe reçue à la surface du territoire français se divise en deux composantes fondamentales :
+          <p className="text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+            Comparer deux villes éloignées sans tenir compte de la roche et de l’altitude est trompeur : une station en montagne ou sur massif granitique affiche naturellement des valeurs plus élevées qu’une station côtière ou sur bassin calcaire, sans aucune origine industrielle.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            {/* Tellurique et géologie */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-2">
-              <div className="font-bold text-emerald-400 text-sm font-mono flex items-center gap-1.5">
-                <Mountain className="w-4 h-4 text-emerald-400" />
-                <span>Le Rayonnement Tellurique (Géologie)</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-2.5">
+              <div className="font-bold text-sm text-[var(--rf-app-text)] flex items-center gap-1.5">
+                <Mountain className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Rayonnement du sol (tellurique)</span>
               </div>
-              <p>
-                Émis par les radioéléments primordiaux piégés dans la croûte terrestre : l'Uranium-238, le Thorium-232, le Radium-226 et le Potassium-40. L'intensité mesurée dépend étroitement de la composition des roches :
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Lié aux radioéléments naturels présents depuis la formation de la Terre (uranium-238, thorium-232, potassium-40) :
               </p>
-              <div className="space-y-1.5 text-[11px] text-slate-400">
-                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                  <span className="font-bold text-amber-300">Massifs granitiques & volcaniques :</span><br />
-                  Bretagne (Finistère, Morbihan), Massif central (Limousin, Auvergne), Vosges, Corse.<br />
-                  <span className="text-white font-mono font-semibold">Fond naturel : 150 à 350 nSv/h</span> (présence accrue d'uranium et de potassium dans le granite).
+              <div className="space-y-2">
+                <div className="p-2.5 rounded-lg bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)]">
+                  <strong className="text-[var(--rf-app-text)]">Massifs granitiques (Bretagne, Massif central, Vosges, Corse) :</strong>{' '}
+                  <span className="tabular-data text-[var(--rf-app-text-secondary)]">fond typique 150 à 350 nSv/h</span>
                 </div>
-                <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                  <span className="font-bold text-sky-300">Bassins sédimentaires :</span><br />
-                  Bassin parisien (Île-de-France, Champagne), Bassin aquitain.<br />
-                  <span className="text-white font-mono font-semibold">Fond naturel : 60 à 110 nSv/h</span> (roches calcaires et marneuses moins riches en radioéléments).
+                <div className="p-2.5 rounded-lg bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)]">
+                  <strong className="text-[var(--rf-app-text)]">Bassins sédimentaires (Bassin parisien, Bassin aquitain) :</strong>{' '}
+                  <span className="tabular-data text-[var(--rf-app-text-secondary)]">fond typique 60 à 110 nSv/h</span>
                 </div>
               </div>
             </div>
 
-            {/* Rayonnement cosmique */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-2">
-              <div className="font-bold text-sky-400 text-sm font-mono flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-sky-400" />
-                <span>Le Rayonnement Cosmique (Altitude)</span>
+            <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 space-y-2.5">
+              <div className="font-bold text-sm text-[var(--rf-app-text)] flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
+                <span>Rayonnement cosmique (altitude)</span>
               </div>
-              <p>
-                Flux continu de particules relativistes (protons, noyaux lourds) venues du Soleil et du milieu interstellaire qui heurtent la haute atmosphère et créent une cascade de particules secondaires (muons, neutrons, électrons).
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                L’atmosphère agit comme un bouclier naturel. Plus on monte en altitude, plus le rayonnement cosmique augmente :
               </p>
-              <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-400 space-y-1.5">
-                <div>
-                  <strong className="text-white">Effet direct de l'altitude :</strong> L'épaisseur d'atmosphère protectrice diminue avec l'altitude.
-                </div>
-                <div className="font-mono text-sky-300 text-[11px]">
-                  • Niveau de la mer (Brest, Marseille) : ~30 nSv/h de dose cosmique<br />
-                  • Station d'altitude (1 500 m, Alpes / Pyrénées) : ~70 nSv/h<br />
-                  • Vol commercial de ligne (10 000 m) : ~2 000 à 4 000 nSv/h (2 à 4 µSv/h)
-                </div>
-                <p className="text-[10px] text-slate-500">
-                  Une balise située à Chamonix mesurera donc un débit systématiquement supérieur à une balise en bord de mer, sans aucun lien avec une activité artificielle.
-                </p>
-              </div>
+              <ul className="space-y-1.5 text-[var(--rf-app-text-secondary)] tabular-data p-2.5 rounded-lg bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)]">
+                <li>• Niveau de la mer : ~30 nSv/h de composante cosmique</li>
+                <li>• 1 500 m d’altitude (Alpes, Pyrénées) : ~70 nSv/h</li>
+                <li>• Vol aérien (10 000 m) : ~2 000 à 4 000 nSv/h</li>
+              </ul>
             </div>
           </div>
-        </div>
+        </Card>
       </section>
 
-      {/* SECTION 4: PLUIE ET RABATTEMENT DU RADON */}
-      <section id="pluie-radon" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2.5 text-white font-bold text-lg font-mono">
-            <CloudRain className="w-5 h-5 text-cyan-400" />
-            <span>4. Pluie et Lessivage du Radon : Pourquoi le débit augmente-t-il lors d'une averse ?</span>
-          </div>
-          <HelpTooltip
-            title="Rabattement Atmosphérique (Washout)"
-            position="left"
-            content="Phénomène naturel universel : la pluie rabat au sol les descendants radioactifs du radon (bismuth-214, plomb-214). Cela provoque une hausse temporaire inoffensive de +20% à +80% du débit de dose, qui se résorbe en 2 à 4h."
+      {/* SECTION 4: PLUIE & RADON */}
+      <section id="pluie-radon" className="scroll-mt-24">
+        <Card className="space-y-4">
+          <SectionHeader
+            icon={<CloudRain className="w-5 h-5" />}
+            title="4. Pourquoi la mesure augmente-t-elle quand il pleut ?"
+            subtitle="Le lessivage atmosphérique naturel du radon (« washout »)"
           />
-        </div>
 
-        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
-          <div className="p-4 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-slate-200">
-            <span className="text-cyan-300 font-bold block mb-1">
-              Phénomène physique de rabattement atmosphérique (« Washout »)
-            </span>
-            <p className="leading-relaxed">
-              Il est très courant d'observer sur une balise Téléray un pic temporaire de <strong>+20% à +80%</strong> au début d'un épisode pluvieux soutenu. Ce phénomène est <strong>100% naturel, bien documenté par l'ASNR et rigoureusement inoffensif</strong>.
-            </p>
-          </div>
+          <p className="text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+            Lors d’une averse soutenue après une période sèche, une sonde peut afficher une hausse passagère de <strong>+20 % à +80 %</strong> pendant quelques heures. C’est un phénomène naturel bien documenté et sans caractère accidentel.
+          </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-              <span className="text-amber-400 font-mono font-bold text-[11px] block">
-                Étape 1 : Émanation du sol
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Le Radon-222, gaz noble issu de la chaîne de l'uranium présent dans les roches, s'échappe continuellement du sol et diffuse dans l'atmosphère.
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] space-y-1">
+              <div className="font-bold text-[var(--rf-app-text)]">1. Émanation naturelle</div>
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Le Radon-222, gaz naturel issu du sol, diffuse en permanence dans les basses couches de l’air.
               </p>
             </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-              <span className="text-cyan-400 font-mono font-bold text-[11px] block">
-                Étape 2 : Lessivage par les gouttes
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Dans l'air, le radon se désintègre en descendants solides émetteurs gamma (Plomb-214 et Bismuth-214). Lors de l'averse, les gouttes de pluie capturent ces particules en suspension et les rabattent massivement au sol près de la sonde.
+            <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] space-y-1">
+              <div className="font-bold text-[var(--rf-app-text)]">2. Capture par la pluie</div>
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Les gouttes de pluie rabattent au sol les descendants solides à vie courte du radon (Plomb-214, Bismuth-214).
               </p>
             </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-              <span className="text-emerald-400 font-mono font-bold text-[11px] block">
-                Étape 3 : Décroissance rapide
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Ces descendants ont une demi-vie très courte (environ 20 à 30 minutes). Dès la fin de la pluie, le signal redescend naturellement à son niveau habituel en 2 à 4 heures.
+            <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] space-y-1">
+              <div className="font-bold text-[var(--rf-app-text)]">3. Retour rapide au niveau habituel</div>
+              <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                Leur demi-vie radioactive étant de 20 à 30 minutes, la mesure redescend spontanément en 2 à 4 heures après l’averse.
               </p>
             </div>
           </div>
-        </div>
+        </Card>
       </section>
 
       {/* SECTION 5: LIMITES DES CAPTEURS */}
-      <section id="limites-capteurs" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2.5 text-white font-bold text-lg font-mono">
-            <Layers className="w-5 h-5 text-purple-400" />
-            <span>5. Limites Métrologiques et Physiques des Capteurs</span>
-          </div>
-          <HelpTooltip
-            title="Limites Métrologiques des Capteurs"
-            position="left"
-            content="Les tubes Geiger-Müller mesurent un débit global mais n'identifient pas les isotopes. Ils subissent aussi des fluctuations statistiques poissonniennes normales (±5 à 10 nSv/h) et des artéfacts météo (foudre, givre)."
+      <section id="limites-capteurs" className="scroll-mt-24">
+        <Card className="space-y-4">
+          <SectionHeader
+            icon={<Layers className="w-5 h-5" />}
+            title="5. Limites physiques des capteurs"
+            subtitle="Ce qu’un compteur peut et ne peut pas affirmer"
           />
-        </div>
 
-        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
-          <p>
-            Les détecteurs de rayonnement ambiant (tubes Geiger-Müller à compensation d'énergie ou chambres d'ionisation proportionnelles) sont des instruments de mesure scientifique qui répondent à des lois physiques strictes :
+          <p className="text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+            Une variation ponctuelle de quelques nanosieverts par heure ne constitue pas une tendance sanitaire, et aucun capteur d’ambiance isolé ne permet de conclure sans contexte temporel ni vérification officielle.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <span className="font-bold text-purple-300 font-mono text-xs block">
-                Fluctuations statistiques (Bruit de Poisson)
-              </span>
-              <p className="text-[11px] text-slate-400">
-                La désintégration radioactive étant un processus probabiliste, le nombre de photons gamma heurtant le détecteur fluctue naturellement d'une minute à l'autre. Une variation de ± 5 à 10 nSv/h autour de la moyenne n'est pas un changement physique du milieu, mais l'incertitude statistique normale de tout capteur.
-              </p>
+          <ScientificDisclosure
+            title="Détails techniques : bruit statistique, sélectivité et artéfacts"
+            subtitle="Loi de Poisson, fenêtres de moyennage et qualification des anomalies matérielles"
+            badge="Niveau 2 · Physique des détecteurs"
+            defaultOpen
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] space-y-1">
+                <div className="font-bold text-[var(--rf-app-text)]">Fluctuations statistiques (bruit de Poisson)</div>
+                <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                  La désintégration radioactive étant aléatoire, des oscillations de ± 5 à 10 nSv/h d’un relevé à l’autre reflètent le bruit de comptage normal du détecteur.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] space-y-1">
+                <div className="font-bold text-[var(--rf-app-text)]">Pas d’identification des isotopes</div>
+                <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                  Un tube Geiger-Müller donne un débit global en nSv/h. Seule la spectrométrie gamma en laboratoire (détecteurs Germanium hyperpur HPGe) identifie chaque isotope.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] space-y-1">
+                <div className="font-bold text-[var(--rf-app-text)]">Fenêtre d’intégration</div>
+                <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                  Les données télémétriques sont généralement moyennées sur 10 à 60 minutes afin de lisser les fluctuations statistiques instantanées.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] space-y-1">
+                <div className="font-bold text-[var(--rf-app-text)]">Artéfacts météo ou techniques</div>
+                <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+                  Foudre, givre ou défaillance électronique peuvent provoquer des valeurs invalides, classées « suspectes » ou « invalides » lors de la validation.
+                </p>
+              </div>
             </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <span className="font-bold text-purple-300 font-mono text-xs block">
-                Absence de sélectivité isotopique (Spectre)
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Une sonde Téléray mesure un débit d'équivalent de dose global en nSv/h, mais ne peut pas indiquer quels radionucléides spécifiques sont présents. Pour identifier un isotope (Césium-137, Iode-131, etc.), des prélèvements sur filtres aérosols et une spectrométrie gamma en laboratoire sont indispensables.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <span className="font-bold text-purple-300 font-mono text-xs block">
-                Temps d'intégration et moyennage
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Pour réduire l'impact du bruit statistique, les télémesures sont généralement moyennées sur des fenêtres temporelles glissantes de 10 à 60 minutes selon les réseaux.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <span className="font-bold text-purple-300 font-mono text-xs block">
-                Conditions météo et perturbations matérielles
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Foudre, humidité extrême, accumulation de neige ou givre sur l'abri de sonde peuvent occasionner des artéfacts transitoires. Les algorithmes de surveillance de l'ASNR les qualifient automatiquement en statut « SUSPECT » ou « INVALID » lors de la validation.
-              </p>
-            </div>
-          </div>
-        </div>
+          </ScientificDisclosure>
+        </Card>
       </section>
 
       {/* SECTION 6: INSTITUTIONNEL VS CITOYEN */}
-      <section id="sources-donnees" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2.5 text-white font-bold text-lg font-mono">
-            <Radio className="w-5 h-5 text-rose-400" />
-            <span>6. Données Institutionnelles vs Données Citoyennes : Deux Approches Complémentaires</span>
-          </div>
-          <HelpTooltip
-            title="Réseaux Institutionnels vs Citoyens"
-            position="left"
-            content="Tableau d'analyse comparative : certification COFRAC, étalonnage légal et continuité 24h/24 des balises d'État Téléray vs agilité participative, capteurs mobiles de terrain et maillage civil d'OpenRadiation."
+      <section id="sources-donnees" className="scroll-mt-24">
+        <Card className="space-y-4">
+          <SectionHeader
+            icon={<Radio className="w-5 h-5" />}
+            title="6. Réseaux officiels et sciences citoyennes"
+            subtitle="Complémentarité entre stations d’État et capteurs participatifs"
           />
-        </div>
 
-        <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
-          <p>
-            Notre application agrège à la fois les réseaux d'alerte officiels d'État et les plateformes de science citoyenne ouverte. Comprendre leurs différences garantit une interprétation équilibrée et scientifique :
-          </p>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono border border-slate-800 rounded-xl overflow-hidden">
-              <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] border-b border-slate-800">
-                <tr>
-                  <th className="p-3">Critère</th>
-                  <th className="p-3 text-amber-400">Réseaux Institutionnels (Téléray / ASNR, EURDEP)</th>
-                  <th className="p-3 text-sky-400">Réseaux Citoyens (OpenRadiation, Safecast)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80 bg-slate-950/60">
-                <tr>
-                  <td className="p-3 font-semibold text-white">Positionnement</td>
-                  <td className="p-3 text-slate-300">Sondes fixes à 1 m du sol sous abri normalisé permanent.</td>
-                  <td className="p-3 text-slate-300">Capteurs mobiles (sac à dos, véhicule) ou stations personnelles.</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold text-white">Étalonnage</td>
-                  <td className="p-3 text-slate-300">Laboratoires de métrologie agréés avec sources certifiées COFRAC.</td>
-                  <td className="p-3 text-slate-300">Étalonnage d'usine selon les fabricants (variabilité selon modèles).</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold text-white">Validation</td>
-                  <td className="p-3 text-slate-300">Double contrôle algorithmique et validation humaine par des experts 24h/24.</td>
-                  <td className="p-3 text-slate-300">Filtrage communautaire et algorithmique (OpenRadiation score).</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold text-white">Valeur juridique</td>
-                  <td className="p-3 text-emerald-400 font-semibold">Télémesures certifiées d'État faisant foi pour les plans d'urgence.</td>
-                  <td className="p-3 text-sky-400 font-semibold">Veille participative, cartographie de terrain et transparence civile.</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold text-white">Couverture</td>
-                  <td className="p-3 text-slate-300">457 stations réparties stratégiquement (INB, frontières, agglomérations).</td>
-                  <td className="p-3 text-slate-300">Grande densité ponctuelle là où les citoyens se déplacent.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-start gap-3">
-            <FileCheck2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-            <div className="text-[11px] leading-relaxed">
-              <strong className="text-white">Conclusion méthodologique :</strong> Les données citoyennes apportent une formidable réactivité participative et un maillage de proximité, tandis que le réseau Téléray d'État fournit l'assise métrologique de référence pour les seuils d'alerte de sécurité civile.
+          <ScientificDisclosure
+            title="Tableau comparatif détaillé : réseaux institutionnels vs citoyens"
+            subtitle="Positionnement, étalonnage (COFRAC), validation et portée réglementaire"
+            badge="Niveau 2 · Gouvernance des données"
+            defaultOpen
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border border-[var(--rf-app-border)] rounded-xl overflow-hidden">
+                <thead className="bg-[var(--rf-app-surface)] text-[var(--rf-app-muted)] uppercase text-[11px] border-b border-[var(--rf-app-border)]">
+                  <tr>
+                    <th className="p-3">Critère</th>
+                    <th className="p-3 text-[var(--rf-app-text)]">Réseaux institutionnels (ASNR / EURDEP)</th>
+                    <th className="p-3 text-[var(--rf-app-text)]">Réseaux citoyens (OpenRadiation / Safecast)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--rf-app-border)] text-[var(--rf-app-text-secondary)]">
+                  <tr>
+                    <td className="p-3 font-semibold text-[var(--rf-app-text)]">Implantation</td>
+                    <td className="p-3">Sondes fixes à 1 m du sol sous abri normalisé permanent.</td>
+                    <td className="p-3">Capteurs mobiles de terrain ou stations citoyennes fixes.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-semibold text-[var(--rf-app-text)]">Étalonnage</td>
+                    <td className="p-3">Métrologie agréée avec sources de référence (COFRAC).</td>
+                    <td className="p-3">Étalonnage constructeur variable selon les appareils.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-semibold text-[var(--rf-app-text)]">Validation</td>
+                    <td className="p-3">Contrôle automatique et astreinte humaine 24h/24.</td>
+                    <td className="p-3">Contrôles algorithmiques d’atypicité et qualification communautaire.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-semibold text-[var(--rf-app-text)]">Portée</td>
+                    <td className="p-3">Référentiel d’État utilisé pour la sécurité civile autour des INB (Installations Nucléaires de Base), frontières et villes.</td>
+                    <td className="p-3">Veille participative ouverte augmentant la densité d’observation sur le terrain.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-semibold text-[var(--rf-app-text)]">Couverture</td>
+                    <td className="p-3">Réseau national maillé de stations fixes de référence.</td>
+                    <td className="p-3">Forte densité ponctuelle là où les contributeurs mesurent.</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-          </div>
-        </div>
-      </section>
+          </ScientificDisclosure>
 
-      {/* Synthesis Footer Banner */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 text-center space-y-2 text-xs font-mono">
-        <div className="text-white font-bold flex items-center justify-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Synthèse pour le citoyen et l'analyste</span>
-          <HelpTooltip
-            title="Doctrine d'Interprétation Citoyenne"
-            position="top"
-            content="Avant d'interpréter une valeur élevée comme anormale, vérifiez toujours : 1° La géologie locale (granite), 2° La météo (pluie rabattant le radon), 3° L'altitude, 4° La tendance sur 7 jours. Une élévation transitoire est naturelle dans 99,9% des cas."
-          />
-        </div>
-        <p className="text-slate-400 max-w-2xl mx-auto text-[11px] leading-relaxed">
-          Toute observation ponctuelle doit être confrontée au bruit de fond géologique de la commune, à l'historique sur 7 jours et aux conditions météorologiques (pluie) avant de conclure à une anomalie.
-        </p>
-      </div>
+          <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-4 flex items-start gap-3 text-xs">
+            <FileCheck2 className="w-5 h-5 text-[#16A6A0] shrink-0 mt-0.5" />
+            <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
+              <strong className="text-[var(--rf-app-text)]">Règle d’or de lecture :</strong> Avant d’interpréter une valeur inhabituelle, vérifiez toujours la géologie locale, la pluie récente, l’altitude, l’évolution sur 7 jours et la nature de la mesure (direct, cache ou essai).
+            </p>
+          </div>
+        </Card>
+      </section>
     </div>
   );
 };

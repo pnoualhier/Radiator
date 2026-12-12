@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radio, Database, AlertTriangle, HelpCircle, CheckCircle2 } from 'lucide-react';
+import { Database, AlertTriangle, HelpCircle, CheckCircle2, FlaskConical } from 'lucide-react';
 
 export interface DataNatureBadgeProps {
   dataNature?: 'LIVE' | 'CACHED' | 'DEMO' | 'UNAVAILABLE' | string;
@@ -19,18 +19,23 @@ export const DataNatureBadge: React.FC<DataNatureBadgeProps> = ({
   const isDemo = isSimulated || dataNature === 'DEMO';
   const isUnavailable = dataNature === 'UNAVAILABLE';
   const isCached = !isDemo && !isUnavailable && dataNature === 'CACHED';
-  const isLive = !isDemo && !isUnavailable && (dataNature === 'LIVE' || (!dataNature && !isCached));
-  const isUnverified = validationStatus?.includes('NON_VERIFIE') || validationStatus?.includes('SOURCE_NON_VERIFIEE');
+  const isUnverified =
+    validationStatus?.includes('NON_VERIFIE') || validationStatus?.includes('SOURCE_NON_VERIFIEE');
 
   if (isDemo) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-purple-950/80 text-purple-300 border border-purple-600/60 shadow-xs ${className}`}
-        title="Donnée de démonstration / simulation d'étalonnage. Strictly reserved for testing."
+        style={{
+          backgroundColor: 'var(--rf-status-demo-bg)',
+          borderColor: 'var(--rf-status-demo-border)',
+          color: 'var(--rf-status-demo-text)',
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-0.5 text-xs font-semibold border ${className}`}
+        title="Donnée de démonstration ou simulation d'étalonnage réservée aux tests."
       >
-        <AlertTriangle className="w-3 h-3 text-purple-400 shrink-0" />
-        <span>DEMO</span>
-        {!compact && <span className="text-purple-400/80 font-normal">| Simulation</span>}
+        <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+        <span>Démo</span>
+        {!compact && <span className="opacity-85 font-normal">· Simulation</span>}
       </span>
     );
   }
@@ -38,14 +43,23 @@ export const DataNatureBadge: React.FC<DataNatureBadgeProps> = ({
   if (isUnavailable || isUnverified) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-slate-900/90 text-amber-300 border border-amber-600/50 shadow-xs ${className}`}
-        title="Télémesure directe indisponible ou en cours de vérification. Aucune donnée simulée n'est générée."
+        style={{
+          backgroundColor: isUnverified ? 'var(--rf-status-warn-bg)' : 'var(--rf-status-neutral-bg)',
+          borderColor: isUnverified ? 'var(--rf-status-warn-border)' : 'var(--rf-status-neutral-border)',
+          color: isUnverified ? 'var(--rf-status-warn-text)' : 'var(--rf-status-neutral-text)',
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-0.5 text-xs font-semibold border ${className}`}
+        title="Télémesure directe indisponible ou en cours de vérification. Aucune valeur simulée n'est générée."
       >
-        <HelpCircle className="w-3 h-3 text-amber-400 shrink-0" />
-        <span>{isUnverified ? 'NON VÉRIFIÉ' : 'UNAVAILABLE'}</span>
+        {isUnverified ? (
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+        )}
+        <span>{isUnverified ? 'Non vérifié' : 'Indisponible'}</span>
         {!compact && (
-          <span className="text-slate-400 font-normal">
-            | {isUnverified ? 'Source non validée' : 'Indisponible'}
+          <span className="opacity-85 font-normal">
+            · {isUnverified ? 'Source non validée' : 'Hors flux'}
           </span>
         )}
       </span>
@@ -55,24 +69,34 @@ export const DataNatureBadge: React.FC<DataNatureBadgeProps> = ({
   if (isCached) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-sky-950/80 text-sky-300 border border-sky-600/60 shadow-xs ${className}`}
-        title="Donnée réelle archivée consultée depuis le cache local sécurisé (Dexie)."
+        style={{
+          backgroundColor: 'var(--rf-status-info-bg)',
+          borderColor: 'var(--rf-status-info-border)',
+          color: 'var(--rf-status-info-text)',
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-0.5 text-xs font-semibold border ${className}`}
+        title="Donnée réelle archivée consultée depuis le cache local de votre appareil."
       >
-        <Database className="w-3 h-3 text-sky-400 shrink-0" />
-        <span>CACHED</span>
-        {!compact && <span className="text-sky-400/80 font-normal">| Cache local</span>}
+        <Database className="w-3.5 h-3.5 shrink-0" />
+        <span>En cache</span>
+        {!compact && <span className="opacity-85 font-normal">· Archive locale</span>}
       </span>
     );
   }
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 shadow-xs ${className}`}
-      title="Télémesure réelle certifiée reçue en direct du réseau."
+      style={{
+        backgroundColor: 'var(--rf-status-ok-bg)',
+        borderColor: 'var(--rf-status-ok-border)',
+        color: 'var(--rf-status-ok-text)',
+      }}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-0.5 text-xs font-semibold border ${className}`}
+      title="Télémesure réelle reçue depuis la source réseau."
     >
-      <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
-      <span>LIVE</span>
-      {!compact && <span className="text-emerald-400/80 font-normal">| En direct</span>}
+      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+      <span>En direct</span>
+      {!compact && <span className="opacity-85 font-normal">· Flux réel</span>}
     </span>
   );
 };

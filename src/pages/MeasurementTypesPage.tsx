@@ -12,14 +12,18 @@ import {
   Apple,
   Atom,
   CloudRain,
-  ExternalLink,
-  ShieldCheck,
-  CheckCircle2,
   Info,
   MapPin,
   ArrowRight,
   Filter,
 } from 'lucide-react';
+import {
+  Card,
+  PageHeader,
+  SectionHeader,
+  StatusPill,
+  ScientificDisclosure,
+} from '../components/ui/primitives';
 
 interface MeasurementTypesPageProps {
   stations: Station[];
@@ -63,76 +67,48 @@ export const MeasurementTypesPage: React.FC<MeasurementTypesPageProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-8 max-w-5xl mx-auto">
-      {/* Page Title & Header */}
-      <div>
-        <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 font-mono uppercase tracking-wider">
-          <Activity className="w-4 h-4" />
-          <span>Architecture Métrologique Radiologique</span>
-        </div>
-        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white font-mono mt-1 flex items-center gap-2">
-          <span>TYPES DE MESURE & VECTEURS DE SURVEILLANCE</span>
+    <div className="space-y-6 pb-20 md:pb-12 max-w-6xl mx-auto">
+      <PageHeader
+        eyebrow="Pédagogie des unités & capteurs"
+        icon={<Activity className="w-4 h-4" />}
+        title="Types de mesures et milieux surveillés"
+        subtitle="En radioprotection, chaque milieu exige son propre instrument et sa propre unité : on ne mesure pas l’air ambiant (nSv/h), les poussières atmosphériques (Bq/m³) et l’eau des fleuves (Bq/L) avec le même appareil."
+        meta={
           <HelpTooltip
             title="Classification des grandeurs radiologiques"
             position="bottom"
             align="start"
-            content="En radioprotection, chaque milieu exige son propre détecteur et sa propre unité : débit de dose externe (nSv/h pour Téléray), concentration volumique d'aérosols (Bq/m³ pour OPERA-Air), activité volumique d'eau (Bq/L pour HydroTéléray) ou contamination surfacique (Bq/m²). Confondre ces grandeurs conduirait à des contresens physiques majeurs."
+            content="Confondre le débit de dose externe (nanosievert par heure, nSv/h) avec l'activité volumique d'un radionucléide (becquerel par mètre cube ou par litre) conduit à des erreurs d'interprétation. Chaque vecteur possède sa fiche détaillée ci-dessous."
           />
-        </h1>
-        <p className="text-xs md:text-sm text-slate-300 mt-1.5 leading-relaxed">
-          Comprendre pourquoi une balise <strong>Téléray</strong> (débit de dose gamma externe) ne mesure pas une concentration de radionucléides dans l'air, et comment l'<strong>ASNR</strong> distingue ses réseaux de surveillance spécialisés (<strong>OPERA-Air</strong>, <strong>HydroTéléray</strong>, spectrométrie, etc.).
-        </p>
-      </div>
+        }
+      />
 
-      {/* Fundamental Scientific Distinction Box */}
-      <section className="rounded-2xl border border-sky-800/60 bg-gradient-to-r from-sky-950/50 via-slate-900/80 to-slate-950 p-5 shadow-xl">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30">
-              <Info className="w-5 h-5" />
-            </div>
-            <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-              <h2 className="font-bold text-white text-sm font-mono uppercase text-sky-300">
-                Pourquoi Téléray ne mesure pas de concentration de radionucléides dans l'air ?
-              </h2>
-              <p>
-                Une sonde <strong>Téléray (ASNR / IRSN)</strong> est un dosimètre d'ambiance fixe à tube Geiger-Müller ou chambre d'ionisation. Elle compte les impulsions provoquées par les photons gamma traversant son boîtier blindé et calcule un <strong>débit d'équivalent de dose ambiant</strong> exprimé en <strong>nanosieverts par heure (nSv/h)</strong>. Elle indique <em>l'irradiation externe globale</em> ressentie par un être humain à cet endroit, mais :
-              </p>
-              <ul className="list-disc list-inside space-y-1 text-slate-300 pl-1">
-                <li>
-                  <strong>Elle n'aspire pas l'air :</strong> elle est totalement insensible à la concentration massique ou volumique de poussières radioactives si celles-ci sont en infime quantité.
-                </li>
-                <li>
-                  <strong>Elle ne discerne pas les isotopes :</strong> elle ne sait pas si la radioactivité provient du Radon naturel, du Césium-137, de l'Iode-131 ou du rayonnement cosmique.
-                </li>
-                <li>
-                  <strong>C'est pour cela que l'ASNR opère OPERA-Air et HydroTéléray :</strong> pour déceler les poussières radioactives dans l'air (filtres très grand débit en µBq/m³) et les rejets dans les fleuves (eau brute en Bq/L).
-                </li>
-              </ul>
-            </div>
-          </div>
-          <HelpTooltip
-            title="Principe physique de détection"
-            position="top"
-            align="end"
-            content="Un dosimètre ambiant (Téléray) quantifie l'énergie déposée par les photons gamma traversant l'espace. Un préleveur d'air (OPERA-Air) aspire des volumes d'air gigantesques (85 000 m³/semaine) pour piéger les poussières physiques sur filtre et identifier leurs isotopes au laboratoire."
-          />
+      {/* Level 1 Fundamental Explanation */}
+      <Card variant="subtle" className="flex items-start gap-3.5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[#174A68] dark:text-[#62B8E4]">
+          <Info className="w-5 h-5" />
         </div>
-      </section>
-
-      {/* Interactive Catalog Grid (8 Measurement Types) */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
-            <Layers className="w-4 h-4 text-amber-400" />
-            <span>Catalogue des 8 Grandeurs & Types de Mesure</span>
+        <div className="space-y-2 text-xs sm:text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+          <h2 className="text-sm font-bold text-[var(--rf-app-text)]">
+            Pourquoi une sonde gamma (Téléray) ne détecte-t-elle pas une poussière radioactive isolée ?
           </h2>
-          <span className="text-[11px] text-slate-400 font-mono">
-            Sélectionnez un type pour voir ses caractéristiques
-          </span>
+          <p>
+            Une sonde <strong>Téléray</strong> mesure l’irradiation externe globale ambiante en <strong>nanosieverts par heure (nSv/h)</strong>. Elle réagit immédiatement à une élévation du rayonnement gamma ambiant, mais elle n’aspire pas l’air et ne distingue pas la nature chimique des isotopes (radon naturel vs césium-137).
+          </p>
+          <p>
+            Pour repérer des traces infimes dans l’air ou dans les cours d’eau, l’<strong>ASNR</strong> (Autorité de Sûreté Nucléaire et de Radioprotection) exploite des réseaux spécialisés comme <strong>OPERA-Air</strong> (aspiration sur filtres, en µBq/m³) et <strong>HydroTéléray</strong> (surveillance fluviale, en Bq/L).
+          </p>
         </div>
+      </Card>
 
-        {/* 8 Type Selection Pills */}
+      {/* Catalog Selector */}
+      <section className="space-y-3">
+        <SectionHeader
+          icon={<Layers className="w-4 h-4" />}
+          title="Catalogue des 8 grandeurs radiologiques"
+          subtitle="Sélectionnez un type de mesure pour consulter son principe physique et les stations associées"
+        />
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {catalogList.map(type => {
             const isSelected = selectedType === type.code;
@@ -143,34 +119,37 @@ export const MeasurementTypesPage: React.FC<MeasurementTypesPageProps> = ({
             return (
               <button
                 key={type.code}
+                type="button"
                 onClick={() => setSelectedType(type.code)}
-                className={`p-3 rounded-2xl border text-left transition relative flex flex-col justify-between ${
+                className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 cursor-pointer ${
                   isSelected
-                    ? 'border-amber-500 bg-amber-500/10 shadow-lg text-white'
-                    : 'border-slate-800 bg-slate-900/70 hover:border-slate-700 text-slate-300'
+                    ? 'border-[#174A68] dark:border-[#4BA3D0] bg-[#174A68]/8 dark:bg-[#4BA3D0]/12 shadow-xs'
+                    : 'border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] hover:border-[var(--rf-app-border-strong)]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div
-                      className={`p-1.5 rounded-lg ${
-                        isSelected ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                      className={`p-2 rounded-xl ${
+                        isSelected
+                          ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824]'
+                          : 'bg-[var(--rf-app-surface-2)] text-[var(--rf-app-text-secondary)]'
                       }`}
                     >
                       {getIcon(type.icon_name, 'w-4 h-4')}
                     </div>
-                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                    <span className="text-[11px] font-semibold tabular-data px-2 py-0.5 rounded-md bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)]">
                       {type.unit}
                     </span>
                   </div>
-                  <div className="mt-2 font-bold text-xs line-clamp-1">{type.short_name}</div>
+                  <div className="font-bold text-xs text-[var(--rf-app-text)] line-clamp-2">
+                    {type.short_name}
+                  </div>
                 </div>
 
-                <div className="mt-2 pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-400">
-                  <span>Balises actives</span>
-                  <span className={`font-bold ${count > 0 ? 'text-amber-400' : 'text-slate-500'}`}>
-                    {count}
-                  </span>
+                <div className="pt-2 border-t border-[var(--rf-app-border)] flex items-center justify-between text-[11px] text-[var(--rf-app-muted)]">
+                  <span>Stations répertoriées</span>
+                  <span className="font-bold tabular-data text-[var(--rf-app-text)]">{count}</span>
                 </div>
               </button>
             );
@@ -178,204 +157,196 @@ export const MeasurementTypesPage: React.FC<MeasurementTypesPageProps> = ({
         </div>
       </section>
 
-      {/* Selected Measurement Type Deep-Dive Card */}
-      <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-2xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      {/* Selected Type Detail Card */}
+      <Card className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--rf-app-border)] pb-4">
           <div className="flex items-start gap-3">
-            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+            <div className="p-3 rounded-2xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[#174A68] dark:text-[#62B8E4] shrink-0">
               {getIcon(currentInfo.icon_name, 'w-6 h-6')}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-extrabold text-white font-mono">
-                  {currentInfo.name}
-                </h3>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-amber-400 font-bold border border-slate-700">
-                  Unité : {currentInfo.unit}
-                </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-bold text-[var(--rf-app-text)]">{currentInfo.name}</h3>
+                <StatusPill tone="info" label={`Unité : ${currentInfo.unit}`} />
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Réseaux de référence : <strong>{currentInfo.network_example}</strong>
+              <p className="text-xs text-[var(--rf-app-text-secondary)]">
+                Réseaux principaux : <strong>{currentInfo.network_example}</strong>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => onTabChange('map')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] font-semibold text-xs transition cursor-pointer"
             >
               <Filter className="w-3.5 h-3.5" />
-              <span>Voir sur la carte</span>
+              <span>Explorer la carte</span>
             </button>
             <button
+              type="button"
               onClick={() => onTabChange('stations')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface-elevated)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] text-xs font-semibold transition cursor-pointer"
             >
-              <span>Filtrer dans la liste</span>
+              <span>Liste des stations</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* 4 Technical Parameter Boxes */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-slate-500 block mb-1">
+          <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-3.5 space-y-1">
+            <span className="text-[11px] font-semibold text-[var(--rf-app-muted)] block">
               Grandeur physique
             </span>
-            <span className="text-white font-semibold font-mono text-[11px] leading-snug block">
+            <span className="font-semibold text-[var(--rf-app-text)] block leading-snug">
               {currentInfo.physical_quantity}
             </span>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-slate-500 block mb-1">
-              Milieu / Matrice échantillonnée
+          <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-3.5 space-y-1">
+            <span className="text-[11px] font-semibold text-[var(--rf-app-muted)] block">
+              Milieu échantillonné
             </span>
-            <span className="text-white font-semibold text-[11px] leading-snug block">
+            <span className="font-semibold text-[var(--rf-app-text)] block leading-snug">
               {currentInfo.matrix}
             </span>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 sm:col-span-2">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-amber-400 block mb-1">
-              Distinction majeure avec Téléray
+          <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] p-3.5 sm:col-span-2 space-y-1">
+            <span className="text-[11px] font-semibold text-[#174A68] dark:text-[#62B8E4] block">
+              Spécificité par rapport au débit de dose Téléray
             </span>
-            <p className="text-slate-300 text-[11px] leading-relaxed">
+            <p className="text-[var(--rf-app-text-secondary)] leading-relaxed">
               {currentInfo.why_distinct_from_teleray}
             </p>
           </div>
         </div>
 
-        {/* Complete Description */}
-        <div className="rounded-2xl border border-slate-800/90 bg-slate-950/50 p-4 text-xs text-slate-300 leading-relaxed">
-          <h4 className="font-bold text-white uppercase text-[11px] font-mono mb-1 text-slate-400">
-            Description méthodologique & objectif de surveillance :
-          </h4>
+        <div className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 text-xs sm:text-sm text-[var(--rf-app-text-secondary)] leading-relaxed">
+          <div className="font-bold text-xs text-[var(--rf-app-text)] mb-1">
+            Objectif métrologique
+          </div>
           <p>{currentInfo.description}</p>
         </div>
 
-        {/* Matching stations if present in the database */}
         {matchingStations.length > 0 && (
-          <div className="space-y-3 pt-2 border-t border-slate-800">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-white font-mono">
-                Balises actives surveillant ce vecteur ({matchingStations.length})
+          <div className="space-y-3 pt-2 border-t border-[var(--rf-app-border)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[var(--rf-app-text)]">
+                Stations répertoriées sur ce type ({matchingStations.length})
               </span>
-              <span className="text-slate-400 text-[11px]">
-                Cliquez pour consulter l'historique détaillé
+              <span className="text-[var(--rf-app-muted)]">
+                Ouvrir une fiche pour inspecter provenance, statut réel et historique
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {matchingStations.map(st => {
-                const latest = st.latest_measurement;
-                const val = latest?.value;
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {matchingStations.slice(0, 12).map(st => {
+                const val = st.latest_measurement?.value;
                 return (
-                  <div
+                  <button
                     key={st.id}
+                    type="button"
                     onClick={() => onSelectStation(st.id)}
-                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 hover:bg-slate-900 transition cursor-pointer text-xs flex items-center justify-between group"
+                    className="p-3 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] hover:border-[#287CA5] transition text-left text-xs flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    <div>
-                      <div className="font-bold text-white group-hover:text-amber-300 transition line-clamp-1">
-                        {st.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-slate-500" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-[var(--rf-app-text)] truncate">{st.name}</div>
+                      <div className="text-[11px] text-[var(--rf-app-muted)] mt-0.5 flex items-center gap-1 truncate">
+                        <MapPin className="w-3 h-3 shrink-0" />
                         <span>{st.commune || st.country}</span>
-                        {st.radionuclide_focus && (
-                          <span className="text-slate-500">• {st.radionuclide_focus.split(',')[0]}</span>
-                        )}
                       </div>
                     </div>
 
-                    <div className="text-right font-mono shrink-0 pl-2">
-                      <div className="font-bold text-amber-400 text-sm">
-                        {val !== undefined ? val.toFixed(val < 1 ? 2 : 1) : '—'}
+                    <div className="text-right shrink-0 tabular-data">
+                      <div className="font-bold text-[var(--rf-app-text)] text-sm">
+                        {typeof val === 'number' ? val.toFixed(val < 1 ? 2 : 1) : '—'}
                       </div>
-                      <div className="text-[10px] text-slate-500">{st.latest_measurement?.unit || currentInfo.unit}</div>
+                      <div className="text-[11px] text-[var(--rf-app-muted)]">
+                        {st.latest_measurement?.unit || currentInfo.unit}
+                      </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
-      {/* Comparative Synthesis Matrix: Sievert vs Becquerel */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
-        <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
-          <Activity className="w-4 h-4 text-emerald-400" />
-          <span>Synthèse comparative : Unités et Grandeurs Métrologiques</span>
-        </h3>
+      {/* Level 2 Synthesis Matrix */}
+      <ScientificDisclosure
+        title="Tableau comparatif complet : Sievert (dose) vs Becquerel (activité)"
+        subtitle="Correspondance entre vecteurs, unités normalisées et usages en radioprotection"
+        badge="Niveau 2 · Matrice scientifique"
+      >
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-mono">
+          <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                <th className="pb-2">Vecteur / Type</th>
-                <th className="pb-2">Grandeur</th>
-                <th className="pb-2">Unité standard</th>
-                <th className="pb-2">Réseau ASNR / France</th>
-                <th className="pb-2">Usage principal</th>
+              <tr className="border-b border-[var(--rf-app-border)] text-[var(--rf-app-muted)] uppercase text-[11px]">
+                <th className="pb-2.5 pr-3">Vecteur</th>
+                <th className="pb-2.5 px-2">Grandeur</th>
+                <th className="pb-2.5 px-2">Unité</th>
+                <th className="pb-2.5 px-2">Réseaux</th>
+                <th className="pb-2.5 pl-2">Usage principal</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 text-slate-300">
+            <tbody className="divide-y divide-[var(--rf-app-border)] text-[var(--rf-app-text-secondary)]">
               <tr>
-                <td className="py-2.5 font-bold text-white">Débit de dose gamma</td>
-                <td className="py-2.5 text-slate-400">Dose équivalente ambiante</td>
-                <td className="py-2.5 font-bold text-amber-300">nSv/h / µSv/h</td>
-                <td className="py-2.5 text-emerald-400">Téléray, EURDEP, OpenRadiation</td>
-                <td className="py-2.5 text-slate-400">Alerte précoce irradiation externe</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Débit de dose gamma</td>
+                <td className="py-2.5 px-2">Dose équivalente ambiante</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">nSv/h · µSv/h</td>
+                <td className="py-2.5 px-2">Téléray, EURDEP, OpenRadiation</td>
+                <td className="py-2.5 pl-2">Alerte précoce d’irradiation externe</td>
               </tr>
               <tr>
-                <td className="py-2.5 font-bold text-white">Aérosols atmosphériques</td>
-                <td className="py-2.5 text-slate-400">Activité volumique des poussières</td>
-                <td className="py-2.5 font-bold text-purple-300">µBq/m³ (microbecquerel/m³)</td>
-                <td className="py-2.5 text-sky-400">OPERA-Air (ASNR-IRSN)</td>
-                <td className="py-2.5 text-slate-400">Traces d'accidents internationaux (Cs-137, I-131)</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Aérosols atmosphériques</td>
+                <td className="py-2.5 px-2">Activité volumique des poussières</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">µBq/m³</td>
+                <td className="py-2.5 px-2">OPERA-Air (ASNR / IRSN)</td>
+                <td className="py-2.5 pl-2">Traces infimes d’isotopes (Cs-137, I-131)</td>
               </tr>
               <tr>
-                <td className="py-2.5 font-bold text-white">Radioactivité dans l'eau</td>
-                <td className="py-2.5 text-slate-400">Activité volumique liquide</td>
-                <td className="py-2.5 font-bold text-cyan-300">Bq/L (becquerel par litre)</td>
-                <td className="py-2.5 text-emerald-400">HydroTéléray (ASNR-IRSN)</td>
-                <td className="py-2.5 text-slate-400">Surveillance fleuves (Rhône, Loire, Seine)</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Eaux fluviales</td>
+                <td className="py-2.5 px-2">Activité volumique liquide</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">Bq/L</td>
+                <td className="py-2.5 px-2">HydroTéléray (ASNR / IRSN)</td>
+                <td className="py-2.5 pl-2">Surveillance des fleuves (Tritium, gamma)</td>
               </tr>
               <tr>
-                <td className="py-2.5 font-bold text-white">Activité volumique gazeuse</td>
-                <td className="py-2.5 text-slate-400">Activité gazeuse dans l'air</td>
-                <td className="py-2.5 font-bold text-emerald-300">Bq/m³</td>
-                <td className="py-2.5 text-slate-400">Surveillance Radon IRSN</td>
-                <td className="py-2.5 text-slate-400">Exposition naturelle intérieure (Radon-222)</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Gaz dans l’air</td>
+                <td className="py-2.5 px-2">Activité volumique gazeuse</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">Bq/m³</td>
+                <td className="py-2.5 px-2">Surveillance Radon IRSN</td>
+                <td className="py-2.5 pl-2">Exposition naturelle au Radon-222</td>
               </tr>
               <tr>
-                <td className="py-2.5 font-bold text-white">Activité surfacique</td>
-                <td className="py-2.5 text-slate-400">Dépôts météo au sol</td>
-                <td className="py-2.5 font-bold text-indigo-300">Bq/m²</td>
-                <td className="py-2.5 text-slate-400">Jauges de dépôt météo IRSN</td>
-                <td className="py-2.5 text-slate-400">Retombées de pluie et marquage des sols</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Dépôts au sol</td>
+                <td className="py-2.5 px-2">Activité surfacique</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">Bq/m²</td>
+                <td className="py-2.5 px-2">Collecteurs météo IRSN</td>
+                <td className="py-2.5 pl-2">Retombées humides et marquage des sols</td>
               </tr>
               <tr>
-                <td className="py-2.5 font-bold text-white">Chaîne alimentaire</td>
-                <td className="py-2.5 text-slate-400">Activité massique denrées</td>
-                <td className="py-2.5 font-bold text-rose-300">Bq/kg frais</td>
-                <td className="py-2.5 text-slate-400">Observatoire alimentaire IRSN</td>
-                <td className="py-2.5 text-slate-400">Contrôle sanitaire lait, céréales, poissons</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Chaîne alimentaire</td>
+                <td className="py-2.5 px-2">Activité massique</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">Bq/kg frais</td>
+                <td className="py-2.5 px-2">Observatoire alimentaire IRSN</td>
+                <td className="py-2.5 pl-2">Contrôle lait, céréales, poissons</td>
               </tr>
               <tr>
-                <td className="py-2.5 font-bold text-white">Spectrométrie gamma</td>
-                <td className="py-2.5 text-slate-400">Spectre en énergie des photons</td>
-                <td className="py-2.5 font-bold text-amber-300">keV / mBq/m³</td>
-                <td className="py-2.5 text-slate-400">Laboratoires d'analyse & sondes NaI/HPGe</td>
-                <td className="py-2.5 text-slate-400">Identification sans équivoque des isotopes</td>
+                <td className="py-2.5 pr-3 font-bold text-[var(--rf-app-text)]">Spectrométrie gamma</td>
+                <td className="py-2.5 px-2">Spectre d’énergie des photons</td>
+                <td className="py-2.5 px-2 font-semibold tabular-data text-[var(--rf-app-text)]">keV · mBq/m³</td>
+                <td className="py-2.5 px-2">Laboratoires HPGe & sondes spectrales</td>
+                <td className="py-2.5 pl-2">Identification certaine de chaque isotope</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </section>
+      </ScientificDisclosure>
     </div>
   );
 };

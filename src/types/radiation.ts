@@ -159,7 +159,7 @@ export interface SourceHealth {
   status: 'OK' | 'DEGRADED' | 'DISABLED' | 'ERROR';
   status_emoji?: string;
   status_label?: string;
-  connection_state?: 'CONNECTED' | 'CATALOG_VERIFIED' | 'DEFERRED_PUBLICATION' | 'RESTRICTED_ACCESS' | 'ERROR';
+  connection_state?: 'CONNECTED' | 'CATALOG_ONLY' | 'CATALOG_VERIFIED' | 'DEFERRED_PUBLICATION' | 'RESTRICTED_ACCESS' | 'DISCONNECTED' | 'DEGRADED' | 'ERROR';
   imported_stations_count?: number;
   imported_measurements_count?: number;
   measurements_feed_status?: string;
