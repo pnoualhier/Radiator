@@ -20,6 +20,7 @@ import {
   Compass,
   Plus,
   Minus,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   generateHeatmapDataUrl,
@@ -28,6 +29,7 @@ import {
   type InterpolatedPointResult,
 } from '../utils/interpolation';
 import { safeFormatDateTime } from '../utils/dateUtils';
+import { explainMapPopupStation } from '../utils/stationExplainer';
 import { HelpTooltip } from './HelpTooltip';
 
 export interface RadiationMapProps {
@@ -432,6 +434,8 @@ function StationsRenderLayer({
         const catalogNotice =
           (latest as { notice?: string } | undefined)?.notice ||
           'Répertoire officiel ASNR : télémesure directe non ouverte en flux public.';
+        const contextInfo =
+          !isOffline && !isCatalogOnly ? explainMapPopupStation(station) : null;
 
         return (
           <Marker
@@ -439,7 +443,7 @@ function StationsRenderLayer({
             position={[station.latitude, station.longitude]}
             icon={icon}
           >
-            <Popup maxWidth={280}>
+            <Popup maxWidth={310} minWidth={255}>
               <div className="p-1.5 space-y-2 text-xs">
                 <div>
                   <div className="font-bold text-sm leading-tight">{station.name}</div>
@@ -471,6 +475,38 @@ function StationsRenderLayer({
                     {isCatalogOnly ? catalogNotice : formattedDate}
                   </div>
                 </div>
+
+                {contextInfo && (
+                  <div
+                    className="rounded-lg border p-2.5 space-y-1"
+                    style={{
+                      backgroundColor: `var(--rf-status-${contextInfo.tone}-bg)`,
+                      borderColor: `var(--rf-status-${contextInfo.tone}-border)`,
+                      color: `var(--rf-status-${contextInfo.tone}-text)`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold leading-tight">
+                        {contextInfo.tone === 'warn' ? (
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        ) : contextInfo.tone === 'info' ? (
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{contextInfo.badge}</span>
+                      </span>
+                      {contextInfo.baselineText && (
+                        <span className="text-[10px] font-semibold opacity-90 tabular-data">
+                          {contextInfo.baselineText}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] leading-snug opacity-95">
+                      {contextInfo.explanation}
+                    </p>
+                  </div>
+                )}
 
                 {onSelectStation && (
                   <button

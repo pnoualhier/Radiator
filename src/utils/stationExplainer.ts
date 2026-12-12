@@ -187,3 +187,182 @@ export function explainStationValue(
     scientificSynthesis,
   };
 }
+
+export interface PopupContextExplanation {
+  tone: 'ok' | 'info' | 'warn';
+  badge: string;
+  baselineText?: string;
+  explanation: string;
+}
+
+function parseTelerayBaseline(metadataJson?: string): number | null {
+  if (!metadataJson) return null;
+  try {
+    const parsed = JSON.parse(metadataJson) as { bruitdefond?: unknown };
+    if (typeof parsed.bruitdefond === 'number' && Number.isFinite(parsed.bruitdefond) && parsed.bruitdefond > 0) {
+      return Math.round(parsed.bruitdefond * 10) / 10;
+    }
+  } catch {
+    // ignore malformed metadata
+  }
+  return null;
+}
+
+function detectSiteContext(station: Station): { isHighAltitude: boolean; approxAltitudeLabel?: string; isGraniticHint: boolean } {
+  const upperName = `${station.name || ''} ${station.commune || ''}`.toUpperCase();
+  if (upperName.includes('AIGUILLE-DU-MIDI') || upperName.includes('AIGUILLE DU MIDI')) {
+    return { isHighAltitude: true, approxAltitudeLabel: '~3 842 m (Haute montagne)', isGraniticHint: true };
+  }
+  if (upperName.includes('PIC-DU-MIDI') || upperName.includes('PIC DU MIDI')) {
+    return { isHighAltitude: true, approxAltitudeLabel: '~2 877 m (Haute montagne)', isGraniticHint: true };
+  }
+  if (
+    upperName.includes('CHAMONIX') ||
+    upperName.includes('BRIANCON') ||
+    upperName.includes('BARCELONNETTE') ||
+    upperName.includes('MODANE') ||
+    upperName.includes('BOURG-ST-MAURICE') ||
+    upperName.includes('MONT-AIGOUAL') ||
+    upperName.includes('PUY-DE-DOME') ||
+    upperName.includes('SUPER-BESSE') ||
+    (station.altitude !== undefined && station.altitude >= 1200)
+  ) {
+    return {
+      isHighAltitude: true,
+      approxAltitudeLabel: station.altitude ? `~${station.altitude} m` : 'Altitude élevée',
+      isGraniticHint: true,
+    };
+  }
+
+  const graniticHints = [
+    'LIMOGES', 'GUERET', 'TULLE', 'AURILLAC', 'RODEZ', 'MENDE', 'CLERMONT',
+    'BOURG-ARGENTAL', 'ST-GENEST', 'BREST', 'QUIMPER', 'RENNES', 'VANNES',
+    'AJACCIO', 'BASTIA', 'CORTE', 'EPINAL', 'GERARDMER', 'BELFORT',
+  ];
+  const isGraniticHint =
+    GRANITIC_DEPARTMENTS.has(station.department_code || '') ||
+    graniticHints.some(k => upperName.includes(k));
+
+  return { isHighAltitude: false, isGraniticHint };
+}
+
+export function explainMapPopupStation(station: Station): PopupContextExplanation | null {
+  const latest = station.latest_measurement;
+  const val = latest?.value;
+  if (
+    typeof val !== 'number' ||
+    !Number.isFinite(val) ||
+    station.data_nature === 'UNAVAILABLE' ||
+    latest?.data_nature === 'UNAVAILABLE'
+  ) {
+    return null;
+  }
+
+  const measType = station.measurement_type || latest?.measurement_type || 'AMBIENT_GAMMA_DOSE_RATE';
+
+  if (measType === 'ATMOSPHERIC_AEROSOLS' || station.source_code === 'OPERA_AIR') {
+    return {
+      tone: 'ok',
+      badge: 'Traces atmosphériques habituelles',
+      explanation:
+        'Mesure ultra-sensible sur filtre grand débit (ordre du µBq/m³), correspondant au bruit de fond environnemental sans impact sanitaire.',
+    };
+  }
+
+  if (measType === 'WATER_RADIOACTIVITY' || station.source_code === 'HYDROTELERAY') {
+    return {
+      tone: 'ok',
+      badge: 'Très sous le seuil UE (100 Bq/L)',
+      explanation:
+        'Activité volumique fluviale (tritium) très largement inférieure aux références réglementaires de qualité de l’eau.',
+    };
+  }
+
+  const isCitizen =
+    station.source_code === 'OPENRADIATION' ||
+    station.source_code === 'SAFECAST' ||
+    !station.is_official;
+
+  if (isCitizen) {
+    if (val > 250) {
+      return {
+        tone: 'warn',
+        badge: 'Relevé citoyen élevé',
+        explanation:
+          'Capteur participatif mobile : un niveau élevé peut provenir d’un vol en avion, d’un bâtiment granitique ou d’une mesure brève. À recouper avec les balises fixes ASNR voisines.',
+      };
+    }
+    if (val > 130) {
+      return {
+        tone: 'info',
+        badge: 'Compatible fond naturel',
+        explanation:
+          'Valeur modérément haute mais plausible selon le relief, la roche locale ou la dispersion statistique d’un dosimètre mobile.',
+      };
+    }
+    return {
+      tone: 'ok',
+      badge: 'Ordre de grandeur habituel',
+      explanation:
+        'Mesure participative cohérente avec le rayonnement naturel courant en France (~50 à 150 nSv/h en plaine).',
+    };
+  }
+
+  // Stations officielles gamma (Téléray / EURDEP)
+  const baseline = parseTelerayBaseline(latest?.metadata_json);
+  const { isHighAltitude, approxAltitudeLabel, isGraniticHint } = detectSiteContext(station);
+  const deltaPct = baseline ? ((val - baseline) / baseline) * 100 : null;
+  const deltaAbs = baseline ? val - baseline : null;
+
+  // Cas 1 : Écart significatif AU-DESSUS du bruit de fond propre à la balise (ex: lessivage par la pluie)
+  if (baseline !== null && deltaPct !== null && deltaAbs !== null && deltaPct > 25 && deltaAbs >= 25) {
+    if (deltaPct <= 100 && val < 350) {
+      return {
+        tone: 'warn',
+        badge: `+${Math.round(deltaPct)} % vs fond local`,
+        baselineText: `Réf. habituelle ASNR : ${baseline.toFixed(0)} nSv/h`,
+        explanation:
+          'Valeur temporairement supérieure au fond habituel de cette station. En l’absence d’alerte officielle, ce pic traduit souvent une averse rabattant au sol les descendants naturels du radon (retour à la normale en quelques heures).',
+      };
+    }
+    return {
+      tone: 'warn',
+      badge: `Écart notable (+${Math.round(deltaPct)} %)`,
+      baselineText: `Réf. habituelle ASNR : ${baseline.toFixed(0)} nSv/h`,
+      explanation:
+        'Écart marqué par rapport au bruit de fond habituel de cette sonde. Consultez la courbe historique dans la fiche station et les éventuelles alertes officielles.',
+    };
+  }
+
+  // Cas 2 : Haute montagne / altitude élevée (ex: Aiguille du Midi ~235 nSv/h, Pic du Midi ~132 nSv/h)
+  if (isHighAltitude) {
+    return {
+      tone: val > 180 ? 'info' : 'ok',
+      badge: 'Normal en haute altitude',
+      baselineText: baseline ? `Réf. habituelle ASNR : ${baseline.toFixed(0)} nSv/h` : approxAltitudeLabel,
+      explanation: `En haute altitude (${approxAltitudeLabel || 'montagne'}), l’atmosphère plus fine filtre moins le rayonnement cosmique et les massifs cristallins émettent davantage. Ce niveau est tout à fait normal et sans risque particulier.`,
+    };
+  }
+
+  // Cas 3 : Niveau ≥ 120 nSv/h conforme au fond local ASNR ou terrain granitique
+  if (val >= 120) {
+    return {
+      tone: 'ok',
+      badge: baseline ? 'Conforme au fond local' : 'Niveau naturel acceptable',
+      baselineText: baseline ? `Réf. habituelle ASNR : ${baseline.toFixed(0)} nSv/h` : undefined,
+      explanation: isGraniticHint
+        ? 'Sous-sol granitique/cristallin ou relief naturellement plus émissif (uranium, thorium, potassium naturels). Niveau habituel et acceptable sans anomalie.'
+        : 'Niveau lié à la géologie locale ou à l’implantation de la sonde, cohérent avec le bruit de fond habituel enregistré sur ce site (situation normale).',
+    };
+  }
+
+  // Cas 4 : Plage nominale courante (< 120 nSv/h)
+  return {
+    tone: 'ok',
+    badge: 'Niveau naturel habituel',
+    baselineText: baseline ? `Réf. habituelle ASNR : ${baseline.toFixed(0)} nSv/h` : undefined,
+    explanation:
+      'Rayonnement gamma naturel ordinaire (d’origine tellurique et cosmique), dans la plage courante de 50 à 120 nSv/h en plaine.',
+  };
+}
+
