@@ -356,6 +356,7 @@ interface StateNoticeProps {
   onRetry?: () => void;
   retryLabel?: string;
   action?: React.ReactNode;
+  children?: React.ReactNode;
   className?: string;
 }
 
@@ -366,6 +367,7 @@ export const StateNotice: React.FC<StateNoticeProps> = ({
   onRetry,
   retryLabel = 'Réessayer',
   action,
+  children,
   className = '',
 }) => {
   return (
@@ -402,6 +404,7 @@ export const StateNotice: React.FC<StateNoticeProps> = ({
           {action}
         </div>
       )}
+      {children && <div className="mt-6 text-left">{children}</div>}
     </Card>
   );
 };

@@ -64,7 +64,33 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isPinging, setIsPinging] = useState<boolean>(false);
-  const [pingResult, setPingResult] = useState<{ durationMs: number; time: string } | null>(null);
+  const [pingResult, setPingResult] = useState<{
+    durationMs: number;
+    time: string;
+    ok: boolean;
+    detail?: string;
+  } | null>(null);
+  const [apiDiagnosticHint, setApiDiagnosticHint] = useState<string | null>(null);
+
+  const probeSourcesEndpoint = useCallback(async (): Promise<string | null> => {
+    try {
+      const probe = await fetch('/api/v1/health/sources', {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      const ct = probe.headers.get('content-type') || '';
+      if (!probe.ok) {
+        return `Le point d’accès /api/v1/health/sources a répondu HTTP ${probe.status}${probe.statusText ? ` (${probe.statusText})` : ''}.`;
+      }
+      if (!ct.includes('application/json')) {
+        return `Le serveur a renvoyé du contenu « ${ct || 'non-JSON'} » au lieu de JSON sur /api/v1/health/sources (probable redirection SPA / fichiers statiques sans backend actif).`;
+      }
+      return null;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erreur réseau';
+      return `Requête vers /api/v1/health/sources bloquée ou impossible (${msg}).`;
+    }
+  }, []);
 
   const fetchHealthData = useCallback(async () => {
     try {
@@ -76,6 +102,12 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
       setSourcesHealth(sourcesRes);
       setSummary(summaryRes);
       setIntegrationTests(testsRes);
+      if (sourcesRes.length === 0) {
+        const hint = await probeSourcesEndpoint();
+        setApiDiagnosticHint(hint);
+      } else {
+        setApiDiagnosticHint(null);
+      }
       setLoadError(null);
     } catch (err) {
       console.error('Error fetching health data:', err);
@@ -83,7 +115,7 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [probeSourcesEndpoint]);
 
   useEffect(() => {
     fetchHealthData();
@@ -95,8 +127,10 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
     setIsPinging(true);
     const start = performance.now();
     try {
-      await fetch('/api/v1/health');
+      const res = await fetch('/api/v1/health', { cache: 'no-store' });
       const end = performance.now();
+      const ct = res.headers.get('content-type') || '';
+      const isApiJson = res.ok && ct.includes('application/json');
       setPingResult({
         durationMs: Math.round(end - start),
         time: new Date().toLocaleTimeString('fr-FR', {
@@ -104,10 +138,26 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
           minute: '2-digit',
           second: '2-digit',
         }),
+        ok: isApiJson,
+        detail: isApiJson
+          ? undefined
+          : !res.ok
+          ? `HTTP ${res.status} (${res.statusText || 'erreur serveur'})`
+          : `Réponse non-API (${ct || 'HTML'})`,
       });
       await fetchHealthData();
     } catch (e) {
       console.error(e);
+      setPingResult({
+        durationMs: Math.round(performance.now() - start),
+        time: new Date().toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+        ok: false,
+        detail: 'Serveur API injoignable',
+      });
     } finally {
       setIsPinging(false);
     }
@@ -247,13 +297,27 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
           icon={<Clock className="w-4 h-4" />}
           hint={
             pingResult
-              ? `Latence serveur : ${pingResult.durationMs} ms (${pingResult.time})`
+              ? pingResult.ok
+                ? `Latence serveur : ${pingResult.durationMs} ms (${pingResult.time})`
+                : `Échec API : ${pingResult.detail} (${pingResult.time})`
               : summary?.telemetry_cycle
               ? `Cycle : ${summary.telemetry_cycle}`
               : 'Horodatage non disponible'
           }
-          tone={summary?.last_sync_timestamp ? 'info' : 'neutral'}
-          statusLabel={summary?.last_sync_timestamp ? 'Horodatée' : 'En attente'}
+          tone={
+            pingResult && !pingResult.ok
+              ? 'warn'
+              : summary?.last_sync_timestamp
+              ? 'info'
+              : 'neutral'
+          }
+          statusLabel={
+            pingResult && !pingResult.ok
+              ? 'API non jointe'
+              : summary?.last_sync_timestamp
+              ? 'Horodatée'
+              : 'En attente'
+          }
         />
 
         <MetricCard
@@ -332,7 +396,95 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
             title="Aucune information de source reçue"
             description="Actualisez pour interroger l’état des connecteurs sur le serveur."
             onRetry={fetchHealthData}
-          />
+          >
+            <div className="max-w-3xl mx-auto rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/65 p-4 sm:p-5 space-y-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-bold text-sm text-[var(--rf-app-text)] flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Mode opératoire : vérifier les points clés pouvant bloquer les données</span>
+                </h4>
+              </div>
+
+              {apiDiagnosticHint && (
+                <div
+                  style={{
+                    backgroundColor: 'var(--rf-status-warn-bg)',
+                    borderColor: 'var(--rf-status-warn-border)',
+                    color: 'var(--rf-status-warn-text)',
+                  }}
+                  className="rounded-xl border p-3 leading-relaxed"
+                >
+                  <strong>Constat automatique : </strong>
+                  {apiDiagnosticHint}
+                </div>
+              )}
+
+              <ol className="space-y-2.5 text-[var(--rf-app-text-secondary)] leading-relaxed">
+                <li className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3">
+                  <div className="font-bold text-[var(--rf-app-text)] mb-0.5">
+                    1. Ne pas confondre « Connecté » en haut de page et serveur API actif
+                  </div>
+                  <p>
+                    Le voyant vert <strong>Connecté</strong> indique uniquement que votre appareil dispose d’une connexion Internet, pas que le serveur applicatif Radiation France répond correctement.
+                  </p>
+                </li>
+
+                <li className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3 space-y-1.5">
+                  <div className="font-bold text-[var(--rf-app-text)]">
+                    2. Vérifier le routage et l’exécution du backend (cause la plus fréquente en production)
+                  </div>
+                  <p>
+                    Ouvrez l’onglet <em>Réseau (Network)</em> des outils développeur (<kbd className="px-1.5 py-0.5 rounded bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] font-mono text-[10px]">F12</kbd>) ou cliquez sur les liens de contrôle ci-dessous. Ils doivent renvoyer un code <strong>HTTP 200</strong> au format <strong>JSON</strong>. Si vous obtenez une page HTML, une erreur <strong>404</strong>, <strong>502</strong> ou <strong>503</strong>, le serveur Node (<code className="font-mono">npm start</code> / port 3000) n’est pas démarré ou le reverse-proxy (Nginx, Caddy, Cloudflare) sert uniquement les fichiers statiques sans rediriger <code className="font-mono">/api/*</code> vers le backend.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <a
+                      href="/api/v1/health"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline"
+                    >
+                      Tester /api/v1/health
+                    </a>
+                    <a
+                      href="/api/v1/health/sources"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#174A68] dark:text-[#62B8E4] hover:underline"
+                    >
+                      Tester /api/v1/health/sources
+                    </a>
+                  </div>
+                </li>
+
+                <li className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3">
+                  <div className="font-bold text-[var(--rf-app-text)] mb-0.5">
+                    3. Contrôler le pare-feu et les flux HTTPS sortants du serveur d’hébergement
+                  </div>
+                  <p>
+                    Le serveur doit pouvoir résoudre les DNS et contacter en HTTPS sortant (port <code className="font-mono">443</code>) les sources officielles et citoyennes : <code className="font-mono">teleray.asnr.fr</code>, <code className="font-mono">api.openradiation.net</code> et <code className="font-mono">api.safecast.org</code> (vérifiable côté serveur par <code className="font-mono">curl -I https://teleray.asnr.fr/api/measures</code>).
+                  </p>
+                </li>
+
+                <li className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3">
+                  <div className="font-bold text-[var(--rf-app-text)] mb-0.5">
+                    4. Purger le cache PWA / Service Worker et vérifier les bloqueurs côté navigateur
+                  </div>
+                  <p>
+                    Testez en navigation privée ou forcez un rechargement complet (<kbd className="px-1.5 py-0.5 rounded bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] font-mono text-[10px]">Ctrl+Shift+R</kbd>). Dans <code className="font-mono">F12 → Application → Service Workers</code>, désinscrivez un éventuel ancien Service Worker puis vérifiez qu’aucun VPN, bloqueur de contenu ou filtre DNS (Pi-hole, NextDNS, proxy d’entreprise) n’intercepte <code className="font-mono">/api/v1/*</code>.
+                  </p>
+                </li>
+
+                <li className="rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface)] p-3">
+                  <div className="font-bold text-[var(--rf-app-text)] mb-0.5">
+                    5. Vérifier le délai d’initialisation et les timeouts du reverse-proxy
+                  </div>
+                  <p>
+                    Au premier démarrage du serveur, la synchronisation initiale des balises prend quelques secondes. Assurez-vous que le timeout du proxy (<code className="font-mono">proxy_read_timeout</code>) est supérieur ou égal à <strong>30 s</strong>, patientez 10 à 15 secondes puis cliquez sur <strong>Réessayer</strong>.
+                  </p>
+                </li>
+              </ol>
+            </div>
+          </StateNotice>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
