@@ -2,6 +2,7 @@ import React from 'react';
 import type { Station } from '../types/radiation';
 import type { FavoriteItemData } from '../hooks/useFavorites';
 import { HelpTooltip } from './HelpTooltip';
+import { DataNatureBadge } from './DataNatureBadge';
 import {
   Star,
   RefreshCw,
@@ -197,10 +198,22 @@ export const FavoriteStationsSection: React.FC<FavoriteStationsSectionProps> = (
               </div>
 
               <div className="flex items-center justify-between text-xs text-[var(--rf-app-muted)] pt-2 border-t border-[var(--rf-app-border)]">
-                <span className="flex items-center gap-1 tabular-data">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>
-                    {ageMinutes !== null ? `il y a ${ageMinutes} min` : 'Horodatage indisponible'}
+                <span className="flex items-center gap-1.5 flex-wrap">
+                  <DataNatureBadge
+                    dataNature={
+                      station?.latest_measurement?.data_nature || station?.data_nature
+                    }
+                    isSimulated={
+                      station?.latest_measurement?.is_simulated ?? station?.is_simulated
+                    }
+                    validationStatus={station?.validation_status}
+                    compact
+                  />
+                  <span className="flex items-center gap-1 tabular-data">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>
+                      {ageMinutes !== null ? `il y a ${ageMinutes} min` : 'Horodatage indisponible'}
+                    </span>
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1 text-[#174A68] dark:text-[#62B8E4] font-semibold">

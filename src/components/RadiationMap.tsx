@@ -31,6 +31,7 @@ import {
 import { safeFormatDateTime } from '../utils/dateUtils';
 import { explainMapPopupStation } from '../utils/stationExplainer';
 import { HelpTooltip } from './HelpTooltip';
+import { DataNatureBadge } from './DataNatureBadge';
 
 export interface RadiationMapProps {
   stations: Station[];
@@ -464,6 +465,12 @@ function StationsRenderLayer({
                       ? 'Ancienne / hors flux'
                       : 'Mesure disponible'}
                   </span>
+                  <DataNatureBadge
+                    dataNature={station.data_nature || latest?.data_nature}
+                    isSimulated={latest?.is_simulated ?? station.is_simulated}
+                    validationStatus={station.validation_status}
+                    compact
+                  />
                 </div>
 
                 <div className="rounded-lg border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/70 p-2.5">

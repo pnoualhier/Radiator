@@ -186,10 +186,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       networkHealthSummary?.stations_transmitting_recent ??
       anyRecentVerified.length;
 
-    const totalSources = 6;
+    const totalSources = networkHealthSummary?.total_announced_sources;
     const unavailableSources = networkHealthSummary?.unavailable_sources_count;
     const activeSources =
-      unavailableSources !== undefined
+      unavailableSources !== undefined && totalSources !== undefined
         ? Math.max(0, totalSources - unavailableSources)
         : networkHealthSummary?.active_sources_count;
 
@@ -447,7 +447,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 label="Sources actives"
                 value={
                   synthesis.activeSources !== undefined
-                    ? `${synthesis.activeSources} / ${synthesis.totalSources}`
+                    ? synthesis.totalSources !== undefined
+                      ? `${synthesis.activeSources} / ${synthesis.totalSources}`
+                      : `${synthesis.activeSources}`
                     : 'Non disponible'
                 }
                 hint={
