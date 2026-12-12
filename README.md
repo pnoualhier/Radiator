@@ -139,6 +139,16 @@ npm run build
 
 Le serveur de développement n’active pas le service worker ; il ne permet donc pas de valider à lui seul l’installation PWA ou le comportement complet hors connexion.
 
+### Version desktop (solution de secours)
+
+Si l’application ne fonctionne pas sur le téléphone, des binaires autonomes sont publiés dans les [releases GitHub](https://github.com/pnoualhier/Radiator/releases) : `.deb` pour Debian/Ubuntu (amd64 et arm64), archives Linux, Windows (x64) et macOS (Intel et Apple Silicon). Ils ne nécessitent ni Node.js ni npm : le programme lance le serveur en local et ouvre `http://localhost:3000/app` dans le navigateur par défaut. Le fichier `LISEZMOI.txt` de chaque archive détaille le lancement (binaires non signés : avertissement SmartScreen sous Windows, `xattr -dr com.apple.quarantine .` sous macOS).
+
+Pour reconstruire ces paquets (prérequis : bun, zip, dpkg-deb), le résultat est placé dans `release/` :
+
+```bash
+scripts/build-desktop.sh
+```
+
 ### Backend Python indépendant
 
 Le backend est facultatif pour lancer le frontend. Pour l’exécuter séparément, depuis le dépôt :

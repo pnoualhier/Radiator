@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import fs from 'fs';
-import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { OfficialAlertConnector } from './src/connectors/OfficialAlertConnector';
@@ -13,6 +12,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+// Built frontend location; the desktop binaries point this next to the executable.
+const DIST_DIR = process.env.RADIATOR_DIST_DIR || path.resolve(__dirname, 'dist');
 const ADMIN_API_KEY = process.env.ADMIN_API_KEY || 'dev-secret-key-change-in-production';
 const IS_PROD = process.env.APP_ENV === 'production';
 const ALLOW_DEMO = process.env.ALLOW_DEMO_DATA === 'true';
@@ -2480,14 +2482,14 @@ async function startServer() {
   });
 
   // Serve compiled assets if present as fallback
-  if (fs.existsSync(path.resolve(__dirname, 'dist/assets'))) {
-    app.use('/assets', express.static(path.resolve(__dirname, 'dist/assets')));
+  if (fs.existsSync(path.join(DIST_DIR, 'assets'))) {
+    app.use('/assets', express.static(path.join(DIST_DIR, 'assets')));
   }
 
   // Ensure any .js request that cannot be found never returns HTML
   app.use((req, res, next) => {
     if (req.path.endsWith('.js') && !req.path.startsWith('/src/')) {
-      const filePath = path.resolve(__dirname, 'dist', req.path.replace(/^\//, ''));
+      const filePath = path.resolve(DIST_DIR, req.path.replace(/^\//, ''));
       if (fs.existsSync(filePath)) {
         res.setHeader('Content-Type', 'application/javascript');
         return res.sendFile(filePath);
@@ -2499,6 +2501,7 @@ async function startServer() {
   // In development, mount Vite middleware to serve the React PWA frontend
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -2510,14 +2513,14 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.use(express.static(DIST_DIR));
     app.get('*', (req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
   }
 
-  httpServer.listen(PORT, '0.0.0.0', async () => {
-    console.log(`Radiation France server running on http://0.0.0.0:${PORT}`);
+  httpServer.listen(PORT, HOST, async () => {
+    console.log(`Radiation France server running on http://${HOST}:${PORT}`);
     // Initial sync of official Téléray ASNR stations
     await syncTelerayStations();
     // Initial sync of real live OpenRadiation citizen sensors
