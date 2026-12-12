@@ -32,7 +32,10 @@ function openBrowser(target: string) {
     process.platform === 'darwin' ? ['open', [target]] :
     ['xdg-open', [target]];
   try {
-    spawn(cmd as string, args as string[], { stdio: 'ignore', detached: true }).unref();
+    const child = spawn(cmd as string, args as string[], { stdio: 'ignore', detached: true });
+    // A missing launcher (e.g. no xdg-open) is reported asynchronously: ignore it.
+    child.on('error', () => {});
+    child.unref();
   } catch {
     // No browser launcher available: the URL is printed below.
   }
