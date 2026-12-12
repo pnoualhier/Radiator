@@ -125,11 +125,11 @@ Prérequis conseillés : Node.js 22 et npm. Depuis la racine du dépôt :
 ```bash
 git clone https://github.com/pnoualhier/Radiator.git
 cd Radiator
-npm install --legacy-peer-deps
+npm install
 npm run dev
 ```
 
-Le serveur de développement écoute sur [http://localhost:3000](http://localhost:3000) ; la page de présentation s’affiche à la racine et l’application à [http://localhost:3000/app](http://localhost:3000/app). Le drapeau `--legacy-peer-deps` est actuellement nécessaire avec npm en raison d’un conflit de versions déclaré entre Vite 8 et esbuild ; l’installation simple `npm install` échoue lors de la résolution des dépendances.
+Le serveur de développement écoute sur [http://localhost:3000](http://localhost:3000) ; la page de présentation s’affiche à la racine et l’application à [http://localhost:3000/app](http://localhost:3000/app).
 
 Pour générer les fichiers de production :
 
@@ -155,7 +155,7 @@ L’API et sa documentation interactive sont alors accessibles par défaut sur `
 
 ## Licence et responsabilité
 
-Le README antérieur annonçait une licence MIT, mais le dépôt ne contient pas de fichier `LICENSE` ni de champ `license` dans `package.json` permettant de confirmer une licence globale. Un fichier source porte une mention SPDX Apache-2.0 : cette mention isolée ne résout pas la licence du dépôt entier. Clarifier ce point avant de réutiliser le code.
+Le dépôt est distribué sous licence [MIT](LICENSE), également déclarée dans le champ `license` de `package.json`.
 
 L’application est fournie à titre informatif. Les mesures, métadonnées, caches et textes peuvent être incomplets, périmés, indisponibles ou erronés. Elle n’est pas un instrument de décision sanitaire ou de sécurité. En cas d’événement radiologique, suivre les consignes des autorités françaises, de la préfecture et de [FR-Alert](https://www.fr-alert.gouv.fr/), et consulter les informations de l’[ASNR](https://www.asnr.fr/).
 
