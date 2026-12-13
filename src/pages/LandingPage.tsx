@@ -12,7 +12,9 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  Copy,
   Database,
+  Download,
   ExternalLink,
   Eye,
   Github,
@@ -22,6 +24,7 @@ import {
   Radio,
   ShieldCheck,
   Signal,
+  Terminal,
   Wind,
   X,
 } from 'lucide-react';
@@ -208,8 +211,52 @@ const faqs = [
   },
 ];
 
+const siteOrigin = () => (typeof window === 'undefined' ? '' : window.location.origin);
+
 const applicationUrl = (tab?: string) =>
   tab ? `/app?tab=${encodeURIComponent(tab)}` : '/app';
+
+function InstallCommand({ label, command }: { label: string; command: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(command);
+      done = true;
+    } catch {
+      // API refusée (contexte non sécurisé, permissions) : copie par sélection.
+      const area = document.createElement('textarea');
+      area.value = command;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        done = document.execCommand('copy');
+      } catch {
+        done = false;
+      }
+      area.remove();
+    }
+    if (done) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    }
+  };
+  return (
+    <div className="rf-install-command">
+      <p className="rf-install-label">{label}</p>
+      <div className="rf-install-code">
+        <code>{command}</code>
+        <button type="button" onClick={copy} aria-label={`Copier la commande ${label}`}>
+          {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          <span>{copied ? 'Copié' : 'Copier'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function Reveal({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rf-reveal ${className}`}>{children}</div>;
@@ -648,6 +695,7 @@ export default function LandingPage() {
                 <div><CircleHelp size={16} aria-hidden="true" /><span>Cache incomplet ou potentiellement ancien</span></div>
               </div>
               <a className="rf-text-link" href={applicationUrl()}>Essayer l’application <ArrowRight size={16} aria-hidden="true" /></a>
+              <a className="rf-text-link" href="#desktop">Ça ne marche pas sur votre téléphone ? Version desktop <ArrowDown size={16} aria-hidden="true" /></a>
             </Reveal>
             <Reveal className="rf-mobile-shot-wrap">
               <div className="rf-mobile-halo" aria-hidden="true" />
@@ -669,6 +717,36 @@ export default function LandingPage() {
               </button>
               <p className="rf-phone-caption">Capture mobile · mode DÉMO · valeurs simulées</p>
             </Reveal>
+          </div>
+        </section>
+
+        <section className="rf-section rf-desktop-section" id="desktop" aria-labelledby="desktop-title">
+          <div className="rf-container">
+            <Reveal className="rf-section-heading">
+              <p className="rf-kicker">Version desktop de secours</p>
+              <h2 id="desktop-title">Le téléphone ne coopère pas ? <span>Installez Radiator sur l’ordinateur.</span></h2>
+              <p className="rf-section-lede rf-section-lede-wide">
+                Une seule commande télécharge la dernière version, vérifie sa somme de contrôle SHA256 et l’installe sans droits administrateur. Le programme lance un petit serveur local et ouvre l’application dans le navigateur ; Node.js n’est pas nécessaire.
+              </p>
+            </Reveal>
+            <Reveal className="rf-install-grid">
+              <div className="rf-install-card">
+                <h3><Terminal size={18} aria-hidden="true" /> Linux et macOS</h3>
+                <InstallCommand label="Terminal" command={`curl -fsSL ${siteOrigin()}/install.sh | sh`} />
+                <p>Installe dans <code>~/.local/share/radiator</code> et ajoute la commande <code>radiator</code>. Désinstallation : <code>radiator-uninstall</code>.</p>
+              </div>
+              <div className="rf-install-card">
+                <h3><Terminal size={18} aria-hidden="true" /> Windows 10 et 11</h3>
+                <InstallCommand label="PowerShell" command={`irm ${siteOrigin()}/install.ps1 | iex`} />
+                <p>Installe dans <code>%LOCALAPPDATA%\Radiator</code> et ajoute « Radiation France » au menu Démarrer. Binaire non signé : SmartScreen peut demander une confirmation.</p>
+              </div>
+            </Reveal>
+            <Reveal className="rf-install-links">
+              <a className="rf-text-link" href="/install.sh" target="_blank" rel="noreferrer">Lire le script Linux/macOS <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <a className="rf-text-link" href="/install.ps1" target="_blank" rel="noreferrer">Lire le script Windows <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <a className="rf-text-link" href={`${REPOSITORY_URL}/releases/latest`} target="_blank" rel="noreferrer">Téléchargement manuel (.deb, .zip, .tar.gz) <Download size={16} aria-hidden="true" /></a>
+            </Reveal>
+            <p className="rf-install-note">Relancer la commande met à jour Radiator. Laissez la fenêtre du terminal ouverte pendant l’utilisation. En mode DÉMO, les valeurs affichées sont des données d’essai.</p>
           </div>
         </section>
 
