@@ -30,7 +30,6 @@ import { landingScreenshots } from '../data/landingContent';
 import './LandingPage.css';
 
 const REPOSITORY_URL = 'https://github.com/pnoualhier/Radiator';
-const REFERENCE_APP_URL = 'https://radiation-france-surveillance-radiologique.ai.studio/';
 
 const navigation = [
   { href: '#presentation', label: 'Présentation' },
