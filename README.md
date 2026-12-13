@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://radiation-france-surveillance-radiologique.ai.studio/">Ouvrir l’application de référence</a>
+  <a href="https://radiator.swinux.ch/">Ouvrir l’application</a>
   ·
   <a href="https://github.com/pnoualhier/Radiator">Voir le dépôt</a>
 </p>
