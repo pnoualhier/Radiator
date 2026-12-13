@@ -1,0 +1,1 @@
+{"status": "ok", "global_status": "OPERATIONAL", "database": "in-memory", "version": "0.1.0", "environment": "production", "data_mode": "DEMO_BENCHMARK", "teleray_total_stations": 16, "teleray_active_stations": 16, "teleray_offline_stations": 0, "today_measurements_received": 552, "last_sync_timestamp": "21:04:43", "availability_percent": 41.8, "telemetry_cycle": "10 minutes"}

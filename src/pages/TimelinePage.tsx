@@ -202,6 +202,7 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
                   key={f.id}
                   type="button"
                   onClick={() => setActiveFilter(f.id)}
+                  data-demo-id={`chrono-filtre-${f.id}`}
                   className={`px-3 py-1.5 rounded-xl font-semibold transition cursor-pointer ${
                     activeFilter === f.id
                       ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824]'
@@ -370,7 +371,7 @@ export const TimelinePage: React.FC<TimelinePageProps> = ({ onSelectStationByNam
                 : 'warn';
 
             return (
-              <Card key={evt.id} className="space-y-4">
+              <Card key={evt.id} className="space-y-4" data-demo-id={`chrono-evenement-${evt.id}`}>
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-[var(--rf-app-border)] pb-4">
                   <div className="space-y-2">

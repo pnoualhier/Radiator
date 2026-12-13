@@ -162,7 +162,7 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
       aria-labelledby="offline-center-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in"
     >
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border-strong)] p-5 sm:p-6 shadow-2xl text-[var(--rf-app-text)] flex flex-col space-y-5">
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border-strong)] p-5 sm:p-6 shadow-2xl text-[var(--rf-app-text)] flex flex-col space-y-5" data-demo-id="horsligne-modale">
         {/* Header Section */}
         <div className="flex items-start justify-between gap-3 border-b border-[var(--rf-app-border)] pb-4">
           <div className="flex items-start gap-3">
@@ -206,6 +206,7 @@ export const OfflineCenterModal: React.FC<OfflineCenterModalProps> = ({
             onClick={onClose}
             className="rounded-xl p-2 text-[var(--rf-app-muted)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)] border border-transparent hover:border-[var(--rf-app-border)] transition cursor-pointer"
             aria-label="Fermer le centre d'information"
+            data-demo-id="horsligne-fermer"
           >
             <X className="w-5 h-5" />
           </button>

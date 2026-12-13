@@ -202,6 +202,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
     <div className="fixed inset-0 z-50 flex bg-black/55 backdrop-blur-xs">
       <aside
         aria-label="Menu de navigation latéral"
+        data-demo-id="menu-lateral"
         className="w-full max-w-sm bg-[var(--rf-app-surface)] border-r border-[var(--rf-app-border)] flex flex-col h-full shadow-2xl text-[var(--rf-app-text)]"
       >
         {/* Header */}
@@ -255,6 +256,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
                   onClose();
                   onOpenOfflineCenter();
                 }}
+                data-demo-id="menu-horsligne"
                 className="flex items-center justify-center gap-1.5 p-2 rounded-xl bg-[var(--rf-app-surface)] hover:bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-xs font-semibold text-[var(--rf-app-text)] transition cursor-pointer"
               >
                 <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />

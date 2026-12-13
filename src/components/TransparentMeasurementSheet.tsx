@@ -104,7 +104,7 @@ export const TransparentMeasurementSheet: React.FC<TransparentMeasurementSheetPr
   );
 
   return (
-    <Card className={`space-y-4 ${className}`}>
+    <Card className={`space-y-4 ${className}`} data-demo-id="fiche-tracabilite">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3.5">
         <div className="flex items-start gap-3">

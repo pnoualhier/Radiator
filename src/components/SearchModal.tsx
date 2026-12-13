@@ -78,6 +78,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
+              data-demo-id="recherche-champ"
               placeholder="Rechercher une commune, département, région, site (ex: Paris, Limoges, 75, Cattenom)..."
               autoFocus
               className="flex-1 bg-transparent text-sm sm:text-base text-[var(--rf-app-text)] placeholder:text-[var(--rf-app-muted)] focus:outline-none"
@@ -180,6 +181,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       return (
                         <div
                           key={zone.id}
+                          data-demo-id={`recherche-zone-${zone.id}`}
                           className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-3"
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -317,6 +319,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     {searchResult.matchingStations.map(station => (
                       <button
                         key={station.id}
+                        data-demo-id={`recherche-station-${station.id}`}
                         type="button"
                         onClick={() => {
                           onSelectStation(station.id);

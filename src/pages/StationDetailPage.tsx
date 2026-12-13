@@ -212,6 +212,7 @@ export const StationDetailPage: React.FC<StationDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleFavorite(station.id)}
+                data-demo-id="fiche-favori"
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                   isFavorite
                     ? 'bg-amber-500/15 border-amber-500/50 text-amber-700 dark:text-amber-300'
@@ -227,6 +228,7 @@ export const StationDetailPage: React.FC<StationDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => onCompare(station.id)}
+                data-demo-id="fiche-comparer"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--rf-app-surface-2)] hover:bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] px-3.5 py-2 text-xs font-semibold text-[var(--rf-app-text)] transition cursor-pointer"
               >
                 <GitCompare className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
@@ -239,6 +241,7 @@ export const StationDetailPage: React.FC<StationDetailPageProps> = ({
               onClick={() => setIsExportModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
               title="Exporter l'historique complet en CSV ou JSON"
+              data-demo-id="fiche-export"
             >
               <Download className="w-4 h-4" />
               <span>Exporter CSV / JSON</span>

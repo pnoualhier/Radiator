@@ -210,7 +210,7 @@ export const MapPage: React.FC<MapPageProps> = ({
       )}
 
       {/* Map Container */}
-      <div className="h-[68vh] md:h-[76vh] min-h-[540px] w-full relative rounded-2xl overflow-hidden border border-[var(--rf-app-border)] shadow-sm">
+      <div className="h-[68vh] md:h-[76vh] min-h-[540px] w-full relative rounded-2xl overflow-hidden border border-[var(--rf-app-border)] shadow-sm" data-demo-id="carte-leaflet">
         <RadiationMap
           stations={stations}
           selectedStationId={selectedStationId}

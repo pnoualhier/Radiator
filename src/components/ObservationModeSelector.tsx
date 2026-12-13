@@ -123,7 +123,7 @@ export const ObservationModeSelector: React.FC<ObservationModeSelectorProps> = (
   }
 
   return (
-    <Card padding="lg" className="space-y-5">
+    <Card padding="lg" className="space-y-5" data-demo-id="carte-milieux">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-[#174A68] dark:text-[#62B8E4]">
@@ -146,6 +146,7 @@ export const ObservationModeSelector: React.FC<ObservationModeSelectorProps> = (
         <button
           type="button"
           onClick={() => onSelectMode('ALL')}
+          data-demo-id="milieu-tous"
           className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
             selectedMode === 'ALL'
               ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824] border-transparent'
@@ -167,6 +168,7 @@ export const ObservationModeSelector: React.FC<ObservationModeSelectorProps> = (
               key={m.id}
               type="button"
               onClick={() => onSelectMode(m.id)}
+              data-demo-id={`milieu-${m.id}`}
               className={`flex flex-col justify-between p-4 rounded-2xl border text-left transition cursor-pointer ${
                 isActive
                   ? 'border-[#174A68] bg-[#174A68]/8 dark:border-[#4BA3D0] dark:bg-[#4BA3D0]/12 shadow-xs'

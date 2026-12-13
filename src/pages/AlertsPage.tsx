@@ -131,6 +131,7 @@ export const AlertsPage: React.FC = () => {
 
       {/* Mandatory Safety Notice */}
       <div
+        data-demo-id="alertes-avertissement"
         style={{
           backgroundColor: 'var(--rf-status-warn-bg)',
           borderColor: 'var(--rf-status-warn-border)',
@@ -203,6 +204,7 @@ export const AlertsPage: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setStatusFilter(t.id)}
+              data-demo-id={`alertes-filtre-${t.id}`}
               className={`px-3 py-1.5 rounded-lg transition font-semibold cursor-pointer ${
                 statusFilter === t.id
                   ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824]'
@@ -262,7 +264,7 @@ export const AlertsPage: React.FC = () => {
               : 'warn';
 
             return (
-              <Card key={alert.id} className="space-y-4">
+              <Card key={alert.id} className="space-y-4" data-demo-id={`alerte-${alert.id}`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--rf-app-border)] pb-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusPill

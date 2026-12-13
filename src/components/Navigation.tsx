@@ -104,6 +104,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             return (
               <button
                 key={tab.id}
+                data-demo-id={`nav-${tab.id}`}
                 type="button"
                 onClick={() => onTabChange(tab.id)}
                 aria-current={isActive ? 'page' : undefined}

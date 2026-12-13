@@ -109,7 +109,7 @@ export const MeasurementTypesPage: React.FC<MeasurementTypesPageProps> = ({
           subtitle="Sélectionnez un type de mesure pour consulter son principe physique et les stations associées"
         />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" data-demo-id="types-catalogue">
           {catalogList.map(type => {
             const isSelected = selectedType === type.code;
             const count = stations.filter(
@@ -121,6 +121,7 @@ export const MeasurementTypesPage: React.FC<MeasurementTypesPageProps> = ({
                 key={type.code}
                 type="button"
                 onClick={() => setSelectedType(type.code)}
+                data-demo-id={`type-${type.code}`}
                 className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 cursor-pointer ${
                   isSelected
                     ? 'border-[#174A68] dark:border-[#4BA3D0] bg-[#174A68]/8 dark:bg-[#4BA3D0]/12 shadow-xs'
@@ -158,7 +159,7 @@ export const MeasurementTypesPage: React.FC<MeasurementTypesPageProps> = ({
       </section>
 
       {/* Selected Type Detail Card */}
-      <Card className="space-y-5">
+      <Card className="space-y-5" data-demo-id="types-detail">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--rf-app-border)] pb-4">
           <div className="flex items-start gap-3">
             <div className="p-3 rounded-2xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[#174A68] dark:text-[#62B8E4] shrink-0">

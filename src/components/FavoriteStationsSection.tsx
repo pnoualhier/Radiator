@@ -61,7 +61,7 @@ export const FavoriteStationsSection: React.FC<FavoriteStationsSectionProps> = (
   }
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-3" data-demo-id="accueil-favoris">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--rf-app-border)] pb-3">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-amber-500">
@@ -95,6 +95,7 @@ export const FavoriteStationsSection: React.FC<FavoriteStationsSectionProps> = (
           <button
             type="button"
             onClick={onFastRefresh}
+            data-demo-id="favoris-actualiser"
             disabled={isFastRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--rf-app-surface)] hover:bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
           >

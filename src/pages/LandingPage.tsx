@@ -34,6 +34,7 @@ const REFERENCE_APP_URL = 'https://radiation-france-surveillance-radiologique.ai
 
 const navigation = [
   { href: '#presentation', label: 'Présentation' },
+  { href: '#tutoriel', label: 'Tutoriel' },
   { href: '#fonctionnalites', label: 'Fonctionnalités' },
   { href: '#sources', label: 'Sources' },
   { href: '#captures', label: 'Captures' },
@@ -413,6 +414,29 @@ export default function LandingPage() {
                 </Reveal>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="rf-section rf-video-section" id="tutoriel" aria-labelledby="video-title">
+          <div className="rf-container">
+            <Reveal className="rf-section-heading">
+              <p className="rf-kicker">Tutoriel vidéo</p>
+              <h2 id="video-title">Prendre en main l’application <span>en 8 minutes.</span></h2>
+              <p className="rf-section-lede rf-section-lede-wide">
+                Lire une mesure et sa fraîcheur, explorer la carte, comparer des territoires, vérifier les sources : un tour guidé des écrans, réalisé avec le jeu de données de démonstration de l’application.
+              </p>
+            </Reveal>
+
+            <Reveal className="rf-video-frame">
+              <iframe
+                src="https://www.youtube.com/embed/Ajkh_aWPoLg?si=kmP3PhLFl_BI2BDD"
+                title="Tutoriel vidéo de l’application Radiation France"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </Reveal>
           </div>
         </section>
 

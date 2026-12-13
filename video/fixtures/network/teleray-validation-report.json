@@ -1,0 +1,1 @@
+{"endpoint_url":"https://teleray.asnr.fr/api/stations","tested_at":"2026-12-12T20:04:42.900Z","status":"OUTAGE","status_label":"PANNE DÉTECTÉE","latency_ms":45,"schema_valid":false,"unit":"nSv/h","authority":"ASNR / IRSN","data_nature":"UNAVAILABLE","notes":"Échec d'interrogation de l'API Téléray (fetch failed). Aucune mesure fictive n'est synthétisée."}
