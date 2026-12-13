@@ -259,7 +259,7 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
       )}
 
       {/* 4 Reliability KPIs (No hardcoded fallback numbers) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" data-demo-id="fiabilite-indicateurs">
         <MetricCard
           label="Stations enregistrées (catalogue)"
           value={derivedStats.registered !== undefined ? derivedStats.registered : '—'}
@@ -377,7 +377,7 @@ export const NetworkHealthPage: React.FC<NetworkHealthPageProps> = ({
       </div>
 
       {/* Network Sources Status Table */}
-      <Card className="space-y-4">
+      <Card className="space-y-4" data-demo-id="fiabilite-sources">
         <SectionHeader
           icon={<Server className="w-4 h-4" />}
           title="État détaillé par source de données"

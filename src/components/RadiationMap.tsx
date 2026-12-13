@@ -803,6 +803,7 @@ export const RadiationMap: React.FC<RadiationMapProps> = ({
           <button
             type="button"
             onClick={() => setShowMethodologyModal(true)}
+            data-demo-id="carte-idw-comprendre"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] text-xs font-semibold transition shrink-0 cursor-pointer"
           >
             <Info className="w-3.5 h-3.5" />
@@ -1032,6 +1033,7 @@ export const RadiationMap: React.FC<RadiationMapProps> = ({
             <button
               type="button"
               onClick={() => setIsFilterOpen(!isFilterOpen)}
+              data-demo-id="carte-filtres"
               aria-expanded={isFilterOpen}
               className="flex items-center gap-2 rounded-xl bg-[var(--rf-app-surface)]/95 hover:bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-3 py-1.5 text-xs font-semibold text-[var(--rf-app-text)] shadow-md backdrop-blur-md transition cursor-pointer"
             >
@@ -1277,7 +1279,7 @@ export const RadiationMap: React.FC<RadiationMapProps> = ({
       {/* Methodology Modal */}
       {showMethodologyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] p-6 shadow-2xl space-y-4 text-[var(--rf-app-text)]">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border)] p-6 shadow-2xl space-y-4 text-[var(--rf-app-text)]" data-demo-id="carte-idw-modale">
             <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-3">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <Compass className="w-4 h-4 text-[#174A68] dark:text-[#62B8E4]" />
@@ -1314,6 +1316,7 @@ export const RadiationMap: React.FC<RadiationMapProps> = ({
 
             <div className="pt-1 flex justify-end">
               <button
+                data-demo-id="carte-idw-ok"
                 type="button"
                 onClick={() => setShowMethodologyModal(false)}
                 className="px-4 py-2 rounded-xl bg-[#174A68] hover:bg-[#287CA5] dark:bg-[#4BA3D0] dark:hover:bg-[#62B8E4] text-white dark:text-[#0D1824] font-semibold text-xs transition cursor-pointer"

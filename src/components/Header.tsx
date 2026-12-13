@@ -65,6 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenMenu}
+              data-demo-id="header-menu"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] text-[var(--rf-app-text)] hover:bg-[var(--rf-app-border)]/40 transition cursor-pointer"
               aria-label="Ouvrir le menu de navigation"
               title="Menu principal"
@@ -102,6 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenSearch}
+              data-demo-id="header-recherche"
               className="flex items-center gap-1.5 rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] px-2.5 py-1.5 text-xs font-medium text-[var(--rf-app-text)] hover:bg-[var(--rf-app-border)]/40 transition cursor-pointer"
               aria-label="Rechercher une station ou une commune"
             >
@@ -186,6 +188,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={toggleTheme}
+            data-demo-id="header-theme"
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] text-[var(--rf-app-text)] hover:bg-[var(--rf-app-border)]/40 transition cursor-pointer"
             title={
               theme === 'system'
@@ -224,6 +227,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
+              data-demo-id="header-parametres"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)] text-[var(--rf-app-text)] hover:bg-[var(--rf-app-border)]/40 transition cursor-pointer"
               title="Paramètres, thème et mises à jour"
               aria-label="Paramètres"

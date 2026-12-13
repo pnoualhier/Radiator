@@ -164,6 +164,7 @@ export const StationsListPage: React.FC<StationsListPageProps> = ({
               <button
                 type="button"
                 onClick={() => setOnlyFavorites(!onlyFavorites)}
+                data-demo-id="stations-favoris"
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition shrink-0 cursor-pointer ${
                   onlyFavorites
                     ? 'bg-[#174A68] text-white border-[#174A68] dark:bg-[#4BA3D0] dark:text-[#0D1824] dark:border-[#4BA3D0]'
@@ -181,6 +182,7 @@ export const StationsListPage: React.FC<StationsListPageProps> = ({
                 value={sortBy}
                 onChange={e => setSortBy(e.target.value as 'name' | 'value' | 'distance')}
                 aria-label="Critère de tri des stations"
+                data-demo-id="stations-tri"
                 className="w-full rounded-xl bg-[var(--rf-app-surface-2)] border border-[var(--rf-app-border)] px-3 py-2 text-xs text-[var(--rf-app-text)] focus:outline-none focus:border-[#287CA5]"
               >
                 <option value="name">Trier : Nom alphabétique</option>
@@ -267,6 +269,7 @@ export const StationsListPage: React.FC<StationsListPageProps> = ({
             return (
               <Card
                 key={station.id}
+                data-demo-id={`station-${station.id}`}
                 padding="sm"
                 onClick={() => onSelectStation(station.id)}
                 className="@container hover:border-[#287CA5] transition cursor-pointer group"

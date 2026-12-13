@@ -172,7 +172,7 @@ export const CompareStationsPage: React.FC<CompareStationsPageProps> = ({
       />
 
       {/* Station selection bar */}
-      <Card padding="sm" className="space-y-3">
+      <Card padding="sm" className="space-y-3" data-demo-id="comparer-stations">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-[var(--rf-app-muted)] mr-1">
             Stations comparées ({selectedIds.length}/6) :
@@ -285,6 +285,7 @@ export const CompareStationsPage: React.FC<CompareStationsPageProps> = ({
 
       {/* Non-alarmist pedagogical reminder */}
       <div
+        data-demo-id="comparer-principe"
         style={{
           backgroundColor: 'var(--rf-status-info-bg)',
           borderColor: 'var(--rf-status-info-border)',
@@ -304,7 +305,7 @@ export const CompareStationsPage: React.FC<CompareStationsPageProps> = ({
       </div>
 
       {/* Multi-Curve Chart */}
-      <Card className="space-y-4">
+      <Card className="space-y-4" data-demo-id="comparer-courbes">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3">
           <div>
             <h2 className="text-base font-bold text-[var(--rf-app-text)] flex items-center gap-2">
@@ -333,6 +334,7 @@ export const CompareStationsPage: React.FC<CompareStationsPageProps> = ({
                 key={p.hours}
                 type="button"
                 onClick={() => setPeriodHours(p.hours)}
+                data-demo-id={`comparer-periode-${p.hours}`}
                 className={`px-3 py-1.5 rounded-lg transition font-semibold cursor-pointer ${
                   periodHours === p.hours
                     ? 'bg-[#174A68] text-white dark:bg-[#4BA3D0] dark:text-[#0D1824]'

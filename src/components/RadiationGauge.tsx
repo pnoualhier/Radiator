@@ -94,7 +94,7 @@ export const RadiationGauge: React.FC<RadiationGaugeProps> = ({
   const isCached = !isDemo && dataNature === 'CACHED';
 
   return (
-    <Card className={`space-y-3.5 ${className}`}>
+    <Card className={`space-y-3.5 ${className}`} data-demo-id="fiche-valeur">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-[var(--rf-app-muted)]">
           <Activity className="w-4 h-4 text-[#174A68] dark:text-[#62B8E4]" />

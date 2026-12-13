@@ -202,7 +202,7 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
       aria-labelledby="export-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[var(--rf-app-border-strong)] bg-[var(--rf-app-surface)] p-5 sm:p-6 shadow-2xl space-y-5 text-[var(--rf-app-text)] text-xs">
+      <div className="w-full max-w-lg rounded-2xl border border-[var(--rf-app-border-strong)] bg-[var(--rf-app-surface)] p-5 sm:p-6 shadow-2xl space-y-5 text-[var(--rf-app-text)] text-xs" data-demo-id="export-modale">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-4">
           <div className="flex items-center gap-3">
@@ -222,6 +222,7 @@ export const ExportDataModal: React.FC<ExportDataModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            data-demo-id="export-fermer"
             className="rounded-xl p-2 text-[var(--rf-app-muted)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface-2)] transition cursor-pointer"
             aria-label="Fermer"
           >

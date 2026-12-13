@@ -33,7 +33,7 @@ export const WhyThisValuePanel: React.FC<WhyThisValuePanelProps> = ({
   const unit = explanation.unit;
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4" data-demo-id="fiche-pourquoi">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3.5">
         <div className="flex items-start gap-3">

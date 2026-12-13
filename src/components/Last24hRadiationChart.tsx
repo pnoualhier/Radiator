@@ -108,7 +108,7 @@ export const Last24hRadiationChart: React.FC<Last24hRadiationChartProps> = ({
   const isDoseRate = !measurementType || measurementType === 'AMBIENT_GAMMA_DOSE_RATE';
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4" data-demo-id="fiche-24h">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3.5">
         <div className="flex items-start gap-2.5">

@@ -324,6 +324,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Demo Mode Notice */}
       {isAnyDemo && (
         <div
+          data-demo-id="accueil-bandeau-demo"
           style={{
             backgroundColor: 'var(--rf-status-demo-bg)',
             borderColor: 'var(--rf-status-demo-border)',
@@ -399,7 +400,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       ) : (
         <>
           {/* Section 1: Synthèse générale (4 honest KPI cards) */}
-          <section className="space-y-3">
+          <section className="space-y-3" data-demo-id="accueil-synthese">
             <SectionHeader
               title="Synthèse générale"
               subtitle="Indicateurs factuels distinguant les stations répertoriées des stations disposant d’une mesure récente."
@@ -486,7 +487,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </section>
 
           {/* Section 2: Comprendre la situation (3 direct plain-language cards) */}
-          <section className="space-y-3">
+          <section className="space-y-3" data-demo-id="accueil-situation">
             <SectionHeader
               title="Comprendre la situation"
               subtitle="Trois repères immédiats fondés uniquement sur les mesures disponibles."
@@ -615,7 +616,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </section>
 
           {/* Nearest Station Card */}
-          <Card className="space-y-4">
+          <Card className="space-y-4" data-demo-id="accueil-station-proche">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rf-app-border)] pb-3">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />

@@ -47,7 +47,7 @@ export const MethodologyPage: React.FC = () => {
       />
 
       {/* Quick Anchor Navigation */}
-      <Card padding="sm">
+      <Card padding="sm" data-demo-id="guide-sommaire">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-[var(--rf-app-muted)] mr-1">Sommaire :</span>
           <a

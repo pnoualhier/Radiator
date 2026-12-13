@@ -1,0 +1,30 @@
+Radiator : le tutoriel complet de l'application Radiation France
+
+Que mesure vraiment une balise de radioactivité, et comment savoir si une valeur est récente, simulée ou officielle ? En 8 minutes, découvrez Radiator, l'application qui rend la surveillance radiologique en France lisible et transparente.
+
+Ce tutoriel suit le parcours d'un nouvel utilisateur. Vous apprendrez à lire l'écran d'accueil et sa synthèse, à repérer la station la plus proche et vos stations favorites, puis à explorer la carte en filtrant par milieu (air ambiant, particules, eaux des fleuves, mesures citoyennes). Vous verrez comment rechercher une station, lire sa fiche de traçabilité, exporter son historique et comparer plusieurs territoires sans confondre un écart géologique avec une alerte. La vidéo présente aussi les alertes officielles, la chronologie des épisodes (pluie et radon), l'état réel des sources, le guide des unités, le mode hors ligne et l'installation de l'application. Toutes les valeurs affichées proviennent du jeu de démonstration de l'application : ce ne sont pas des mesures officielles.
+
+Fonctions montrées :
+• Synthèse nationale et station de référence la plus proche
+• Stations favorites et actualisation rapide
+• Carte interactive filtrée par milieu, interpolation expliquée
+• Recherche par commune, département ou région
+• Fiche station : valeur, traçabilité, « Pourquoi cette valeur ? », export CSV / JSON
+• Comparateur de stations sur une échelle commune
+• Alertes officielles, chronologie et fiabilité du réseau
+• Types de mesure et guide méthodologique
+• Centre hors ligne, thème clair / sombre et installation de la PWA
+
+Application : https://radiator.swinux.ch/app
+
+Chapitres :
+00:00 Introduction
+00:15 L’accueil
+00:52 Votre station et vos favoris
+01:24 La carte interactive
+02:22 Trouver une station
+03:10 Lire une fiche station
+04:11 Comparer les territoires
+04:58 Alertes, chronologie et fiabilité
+06:08 Comprendre et paramétrer
+07:38 Conclusion

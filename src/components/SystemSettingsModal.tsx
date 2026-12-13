@@ -67,7 +67,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       aria-labelledby="system-settings-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border-strong)] shadow-2xl overflow-hidden text-[var(--rf-app-text)] flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-lg rounded-2xl bg-[var(--rf-app-surface)] border border-[var(--rf-app-border-strong)] shadow-2xl overflow-hidden text-[var(--rf-app-text)] flex flex-col max-h-[90vh]" data-demo-id="parametres-modale">
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]">
           <div className="flex items-center gap-3">
@@ -93,6 +93,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            data-demo-id="parametres-fermer"
             className="p-2 rounded-xl text-[var(--rf-app-muted)] hover:text-[var(--rf-app-text)] hover:bg-[var(--rf-app-surface)] border border-transparent hover:border-[var(--rf-app-border)] transition cursor-pointer"
             aria-label="Fermer"
           >
@@ -251,7 +252,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           </div>
 
           {/* SECTION 3: Theme Appearance Toggle (3-way) */}
-          <div className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-3">
+          <div data-demo-id="parametres-theme" className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-[var(--rf-app-border)] pb-2.5">
               <div className="flex items-center gap-2 text-[var(--rf-app-text)] font-bold text-sm">
                 {theme === 'system' ? (
@@ -287,7 +288,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           </div>
 
           {/* SECTION 4: Install PWA Application */}
-          <div className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-2.5">
+          <div data-demo-id="parametres-pwa" className="rounded-2xl border border-[var(--rf-app-border)] bg-[var(--rf-app-surface-2)]/60 p-4 space-y-2.5">
             <div className="flex items-center gap-2 text-[var(--rf-app-text)] font-bold text-sm">
               <Download className="w-4 h-4 text-[#287CA5] dark:text-[#62B8E4]" />
               <span>Installer l'application sur l'appareil</span>

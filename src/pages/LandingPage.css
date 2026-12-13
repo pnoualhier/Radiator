@@ -649,6 +649,28 @@ html:has(.rf-landing) {
   margin: 0;
 }
 
+.rf-video-section {
+  background: #fff;
+}
+
+.rf-video-frame {
+  aspect-ratio: 16 / 9;
+  background: var(--rf-deep);
+  border: 1px solid var(--rf-line);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(25, 68, 91, .14);
+  margin: 0 auto;
+  max-width: 960px;
+  overflow: hidden;
+}
+
+.rf-video-frame iframe {
+  border: 0;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
 .rf-feature-section {
   background: #eaf1f5;
 }
