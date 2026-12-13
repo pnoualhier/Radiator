@@ -47,6 +47,8 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          // Scripts d'installation desktop : à servir tels quels, pas la page de l'app.
+          navigateFallbackDenylist: [/^\/install\.(sh|ps1)$/],
           runtimeCaching: [
             {
               // OpenStreetMap tiles caching
